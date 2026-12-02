@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../models/pulsepay_models.dart';
+import '../models/mypulse_models.dart';
 
 class TenantRentCard extends StatelessWidget {
   final TenantRentItem tenant;

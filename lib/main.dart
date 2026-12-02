@@ -14,7 +14,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'models/pulsepay_models.dart';
+import 'models/mypulse_models.dart';
 import 'services/bank_sms_parser.dart';
 import 'widgets/analytics_section.dart';
 import 'widgets/filter_bar.dart';
@@ -22,17 +22,17 @@ import 'widgets/tenant_rent_card.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const PulsePayApp());
+  runApp(const MyPulseApp());
 }
 
-class PulsePayApp extends StatefulWidget {
-  const PulsePayApp({super.key});
+class MyPulseApp extends StatefulWidget {
+  const MyPulseApp({super.key});
 
   @override
-  State<PulsePayApp> createState() => _PulsePayAppState();
+  State<MyPulseApp> createState() => _MyPulseAppState();
 }
 
-class _PulsePayAppState extends State<PulsePayApp> {
+class _MyPulseAppState extends State<MyPulseApp> {
   ThemeMode _themeMode = ThemeMode.system;
 
   @override
@@ -43,7 +43,7 @@ class _PulsePayAppState extends State<PulsePayApp> {
 
   Future<void> _loadTheme() async {
     final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString('pulsepay_theme_mode') ?? 'system';
+    final saved = prefs.getString('mypulse_theme_mode') ?? 'system';
     setState(() {
       _themeMode = saved == 'light'
           ? ThemeMode.light
@@ -61,13 +61,13 @@ class _PulsePayAppState extends State<PulsePayApp> {
         : mode == ThemeMode.dark
             ? 'dark'
             : 'system';
-    await prefs.setString('pulsepay_theme_mode', val);
+    await prefs.setString('mypulse_theme_mode', val);
   }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'PulsePay',
+      title: 'MyPulse',
       debugShowCheckedModeBanner: false,
       themeMode: _themeMode,
       theme: ThemeData(
@@ -80,7 +80,7 @@ class _PulsePayAppState extends State<PulsePayApp> {
         colorSchemeSeed: const Color(0xFF0D9488),
         brightness: Brightness.dark,
       ),
-      home: PulsePayHome(
+      home: MyPulseHome(
         themeMode: _themeMode,
         onChangeThemeMode: _setThemeMode,
       ),
@@ -88,23 +88,23 @@ class _PulsePayAppState extends State<PulsePayApp> {
   }
 }
 
-class PulsePayHome extends StatefulWidget {
+class MyPulseHome extends StatefulWidget {
   final ThemeMode themeMode;
   final ValueChanged<ThemeMode> onChangeThemeMode;
 
-  const PulsePayHome({
+  const MyPulseHome({
     super.key,
     required this.themeMode,
     required this.onChangeThemeMode,
   });
 
   @override
-  State<PulsePayHome> createState() => _PulsePayHomeState();
+  State<MyPulseHome> createState() => _MyPulseHomeState();
 }
 
-class _PulsePayHomeState extends State<PulsePayHome>
+class _MyPulseHomeState extends State<MyPulseHome>
     with WidgetsBindingObserver {
-  static const String _storageKey = 'pulsepay_flutter_v5';
+  static const String _storageKey = 'mypulse_flutter_v5';
 
   int _tabIndex = 0;
   bool _consentAccepted = false;
@@ -870,7 +870,7 @@ class _PulsePayHomeState extends State<PulsePayHome>
       }
       final csvContent = rows.join('\n');
       final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
-      final fileName = 'pulsepay_transactions_$stamp.csv';
+      final fileName = 'mypulse_transactions_$stamp.csv';
 
       if (kIsWeb) {
         await Clipboard.setData(ClipboardData(text: csvContent));
@@ -884,8 +884,8 @@ class _PulsePayHomeState extends State<PulsePayHome>
 
       await Share.shareXFiles(
         [XFile(file.path, mimeType: 'text/csv', name: fileName)],
-        subject: 'PulsePay Transaction Ledger ($stamp)',
-        text: 'PulsePay CSV export (${_transactions.length} transactions).',
+        subject: 'MyPulse Transaction Ledger ($stamp)',
+        text: 'MyPulse CSV export (${_transactions.length} transactions).',
       );
     } catch (e) {
       _showSnack('Could not export CSV: $e', isError: true);
@@ -899,7 +899,7 @@ class _PulsePayHomeState extends State<PulsePayHome>
     setState(() => _isExporting = true);
     try {
       final backupPayload = {
-        'app': 'PulsePay by Osvah Technology',
+        'app': 'MyPulse by Osvah Technology',
         'schemaVersion': 2,
         'exportedAt': DateTime.now().toIso8601String(),
         'monthlyBudget': _monthlyBudget,
@@ -911,7 +911,7 @@ class _PulsePayHomeState extends State<PulsePayHome>
       final jsonString =
           const JsonEncoder.withIndent('  ').convert(backupPayload);
       final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
-      final fileName = 'pulsepay_backup_$stamp.json';
+      final fileName = 'mypulse_backup_$stamp.json';
 
       if (kIsWeb) {
         await Clipboard.setData(ClipboardData(text: jsonString));
@@ -925,8 +925,8 @@ class _PulsePayHomeState extends State<PulsePayHome>
 
       await Share.shareXFiles(
         [XFile(file.path, mimeType: 'application/json', name: fileName)],
-        subject: 'PulsePay Full JSON Backup ($stamp)',
-        text: 'Local backup of PulsePay transactions, reminders, and tenants.',
+        subject: 'MyPulse Full JSON Backup ($stamp)',
+        text: 'Local backup of MyPulse transactions, reminders, and tenants.',
       );
     } catch (e) {
       _showSnack('Could not export JSON backup: $e', isError: true);
@@ -1843,7 +1843,7 @@ class _PulsePayHomeState extends State<PulsePayHome>
                           const Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('PulsePay',
+                              Text('MyPulse',
                                   style: TextStyle(
                                       fontSize: 20,
                                       fontWeight: FontWeight.bold)),
@@ -1861,7 +1861,7 @@ class _PulsePayHomeState extends State<PulsePayHome>
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        '• PulsePay never reads personal chats or OTP codes.\n'
+                        '• MyPulse never reads personal chats or OTP codes.\n'
                         '• On Android, only bank SMS notification alerts are parsed locally on your device.\n'
                         '• On iOS, bank alerts are passed via your personal Apple Shortcut.\n'
                         '• You can erase all local data anytime in Settings.',
@@ -1941,7 +1941,7 @@ class _PulsePayHomeState extends State<PulsePayHome>
       appBar: AppBar(
         title: Row(
           children: [
-            const Text('PulsePay',
+            const Text('MyPulse',
                 style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(width: 8),
             Container(
@@ -2141,7 +2141,7 @@ class _PulsePayHomeState extends State<PulsePayHome>
                   ],
                 ),
                 const SizedBox(height: 14),
-                PulsePayAnalyticsSection(
+                MyPulseAnalyticsSection(
                   debits: monthDebits,
                   isWideScreen: isFoldUnfoldedOrTablet,
                   inrFormat: _inrFormat,

@@ -2,14 +2,14 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../models/pulsepay_models.dart';
+import '../models/mypulse_models.dart';
 
-class PulsePayAnalyticsSection extends StatefulWidget {
+class MyPulseAnalyticsSection extends StatefulWidget {
   final List<TransactionItem> debits;
   final bool isWideScreen;
   final NumberFormat inrFormat;
 
-  const PulsePayAnalyticsSection({
+  const MyPulseAnalyticsSection({
     super.key,
     required this.debits,
     required this.isWideScreen,
@@ -17,11 +17,11 @@ class PulsePayAnalyticsSection extends StatefulWidget {
   });
 
   @override
-  State<PulsePayAnalyticsSection> createState() =>
-      _PulsePayAnalyticsSectionState();
+  State<MyPulseAnalyticsSection> createState() =>
+      _MyPulseAnalyticsSectionState();
 }
 
-class _PulsePayAnalyticsSectionState extends State<PulsePayAnalyticsSection> {
+class _MyPulseAnalyticsSectionState extends State<MyPulseAnalyticsSection> {
   int _touchedPieIndex = -1;
   int _touchedBarIndex = -1;
 
