@@ -1795,16 +1795,16 @@ class _MyPulseHomeState extends State<MyPulseHome>
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               const Text(
-                'Open iOS Shortcuts → Automation → + → Message (contains "debited") → Run Immediately → Add action "Open URLs":\npulsepay://parse?sms=[Shortcut Input]',
+                'Open iOS Shortcuts → Automation → + → Message (contains "debited") → Run Immediately → Add action "Open URLs":\nmypulse://parse?sms=[Shortcut Input]',
                 style: TextStyle(fontSize: 13),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: () {
                   Clipboard.setData(
-                      const ClipboardData(text: 'pulsepay://parse?sms='));
+                      const ClipboardData(text: 'mypulse://parse?sms='));
                   Navigator.pop(ctx);
-                  _showSnack('Copied pulsepay://parse?sms= to clipboard');
+                  _showSnack('Copied mypulse://parse?sms= to clipboard');
                 },
                 icon: const Icon(Icons.copy, size: 16),
                 label: const Text('Copy iOS Shortcut URL Scheme'),
