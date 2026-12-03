@@ -8,6 +8,7 @@ class TenantRentCard extends StatelessWidget {
   final NumberFormat inrFormat;
   final VoidCallback onPreviewAndSend;
   final VoidCallback onMarkReceived;
+  final VoidCallback onEdit;
 
   const TenantRentCard({
     super.key,
@@ -15,6 +16,7 @@ class TenantRentCard extends StatelessWidget {
     required this.inrFormat,
     required this.onPreviewAndSend,
     required this.onMarkReceived,
+    required this.onEdit,
   });
 
   @override
@@ -31,6 +33,7 @@ class TenantRentCard extends StatelessWidget {
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: Column(
@@ -54,42 +57,54 @@ class TenantRentCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      inrFormat.format(tenant.totalDue),
-                      style: const TextStyle(
-                          fontSize: 17, fontWeight: FontWeight.bold),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: (tenant.received
-                                ? Colors.green
-                                : isOverdue
-                                    ? Colors.red
-                                    : Colors.amber)
-                            .withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        tenant.received
-                            ? 'Received ✓'
-                            : isOverdue
-                                ? 'Overdue'
-                                : 'Due Soon',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: tenant.received
-                              ? Colors.green.shade700
-                              : isOverdue
-                                  ? Colors.red.shade700
-                                  : Colors.amber.shade900,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          inrFormat.format(tenant.totalDue),
+                          style: const TextStyle(
+                              fontSize: 17, fontWeight: FontWeight.bold),
                         ),
-                      ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: (tenant.received
+                                    ? Colors.green
+                                    : isOverdue
+                                        ? Colors.red
+                                        : Colors.amber)
+                                .withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            tenant.received
+                                ? 'Received ✓'
+                                : isOverdue
+                                    ? 'Overdue'
+                                    : 'Due Soon',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: tenant.received
+                                  ? Colors.green.shade700
+                                  : isOverdue
+                                      ? Colors.red.shade700
+                                      : Colors.amber.shade900,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      tooltip: 'Edit Tenant',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.edit_outlined, size: 19),
+                      onPressed: onEdit,
                     ),
                   ],
                 ),

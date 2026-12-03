@@ -1,3 +1,4 @@
+import 'package:flutter_contacts/flutter_contacts.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show File, Platform;
@@ -1197,150 +1198,423 @@ class _MyPulseHomeState extends State<MyPulseHome>
     );
   }
 
-  void _openAddTenantDialog() {
-    final nameCtrl = TextEditingController();
-    final floorCtrl = TextEditingController(text: 'Ground Floor');
-    final phoneCtrl = TextEditingController();
-    final dueCtrl = TextEditingController(
-        text: DateFormat('yyyy-MM-dd').format(DateTime.now()));
-    final rentCtrl = TextEditingController();
-    final elecCtrl = TextEditingController(text: '0');
-    final maintCtrl = TextEditingController(text: '0');
-    final otherCtrl = TextEditingController(text: '0');
+  void _openAddTenantDialog() => _openTenantDialog();
 
+  Future<void> _openTenantDialog({TenantRentItem? existing}) async {
+    final isEdit = existing != null;
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final floorCtrl =
+        TextEditingController(text: existing?.floor ?? 'Ground Floor');
+    final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
+    final dueCtrl = TextEditingController(
+      text: existing?.dueDate ?? DateFormat('yyyy-MM-dd').format(DateTime.now()),
+    );
+    final rentCtrl = TextEditingController(
+      text: existing != null && existing.rent > 0
+          ? existing.rent.toStringAsFixed(0)
+          : '',
+    );
+    final elecCtrl = TextEditingController(
+      text: existing != null ? existing.electricity.toStringAsFixed(0) : '0',
+    );
+    final maintCtrl = TextEditingController(
+      text: existing != null ? existing.maintenance.toStringAsFixed(0) : '0',
+    );
+    final otherCtrl = TextEditingController(
+      text: existing != null ? existing.other.toStringAsFixed(0) : '0',
+    );
+
+    final currencyInputFormatter =
+        FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}'));
+
+    double computeTotal() {
+      final r = double.tryParse(rentCtrl.text.trim()) ?? 0;
+      final e = double.tryParse(elecCtrl.text.trim()) ?? 0;
+      final m = double.tryParse(maintCtrl.text.trim()) ?? 0;
+      final o = double.tryParse(otherCtrl.text.trim()) ?? 0;
+      return r + e + m + o;
+    }
+
+    Future<void> pickContact(StateSetter setModalState) async {
+      final granted = await FlutterContacts.requestPermission(readonly: true);
+      if (!granted) {
+        _showSnack('Contacts permission is required to pick a tenant.',
+            isError: true);
+        return;
+      }
+      final contact = await FlutterContacts.openExternalPick();
+      if (contact == null) return;
+
+      final fullContact =
+          await FlutterContacts.getContact(contact.id) ?? contact;
+      var rawPhone = fullContact.phones.isNotEmpty
+          ? fullContact.phones.first.number
+          : '';
+      final digitsOnly = rawPhone.replaceAll(RegExp(r'\D'), '');
+      if (digitsOnly.length > 10 && digitsOnly.startsWith('91')) {
+        rawPhone = digitsOnly.substring(digitsOnly.length - 10);
+      } else if (digitsOnly.length == 11 && digitsOnly.startsWith('0')) {
+        rawPhone = digitsOnly.substring(1);
+      } else {
+        rawPhone = digitsOnly;
+      }
+
+      setModalState(() {
+        if (fullContact.displayName.trim().isNotEmpty) {
+          nameCtrl.text = fullContact.displayName.trim();
+        }
+        if (rawPhone.isNotEmpty) {
+          phoneCtrl.text = rawPhone;
+        }
+      });
+    }
+
+    Future<void> pickDueDate(
+        BuildContext dialogCtx, StateSetter setModalState) async {
+      final initial = DateTime.tryParse(dueCtrl.text.trim()) ?? DateTime.now();
+      final picked = await showDatePicker(
+        context: dialogCtx,
+        initialDate: initial,
+        firstDate: DateTime(2024),
+        lastDate: DateTime(2035),
+      );
+      if (picked != null) {
+        setModalState(() {
+          dueCtrl.text = DateFormat('yyyy-MM-dd').format(picked);
+        });
+      }
+    }
+
+    if (!mounted) return;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Add Tenant Rent Reminder'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(
-                    labelText: 'Tenant Name', border: OutlineInputBorder()),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final totalDue = computeTotal();
+          return AlertDialog(
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+            title: Text(
+              isEdit ? 'Edit Tenant Rent Reminder' : 'Add Tenant Rent Reminder',
+            ),
+            content: SizedBox(
+              width: 460,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final isNarrow = constraints.maxWidth < 340;
+                  return SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextField(
+                          controller: nameCtrl,
+                          textCapitalization: TextCapitalization.words,
+                          decoration: InputDecoration(
+                            labelText: 'Tenant Name *',
+                            border: const OutlineInputBorder(),
+                            suffixIcon: IconButton(
+                              tooltip: 'Pick from Contacts',
+                              icon: const Icon(Icons.contacts_outlined),
+                              onPressed: () => pickContact(setModalState),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        if (isNarrow) ...[
+                          TextField(
+                            controller: floorCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Floor / Unit',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          TextField(
+                            controller: phoneCtrl,
+                            keyboardType: TextInputType.phone,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(10),
+                            ],
+                            decoration: const InputDecoration(
+                              labelText: 'Mobile / WhatsApp',
+                              prefixText: '+91 ',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ] else
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: floorCtrl,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Floor / Unit',
+                                    border: OutlineInputBorder(),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: TextField(
+                                  controller: phoneCtrl,
+                                  keyboardType: TextInputType.phone,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                    LengthLimitingTextInputFormatter(10),
+                                  ],
+                                  decoration: const InputDecoration(
+                                    labelText: 'Mobile / WhatsApp',
+                                    prefixText: '+91 ',
+                                    border: OutlineInputBorder(),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        const SizedBox(height: 10),
+                        if (isNarrow) ...[
+                          TextField(
+                            controller: rentCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
+                            inputFormatters: [currencyInputFormatter],
+                            onChanged: (_) => setModalState(() {}),
+                            decoration: const InputDecoration(
+                              labelText: 'Monthly Rent (₹) *',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          TextField(
+                            controller: dueCtrl,
+                            readOnly: true,
+                            onTap: () => pickDueDate(ctx, setModalState),
+                            decoration: const InputDecoration(
+                              labelText: 'Due Date (YYYY-MM-DD)',
+                              border: OutlineInputBorder(),
+                              suffixIcon: Icon(Icons.calendar_today, size: 18),
+                            ),
+                          ),
+                        ] else
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: rentCtrl,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                          decimal: true),
+                                  inputFormatters: [currencyInputFormatter],
+                                  onChanged: (_) => setModalState(() {}),
+                                  decoration: const InputDecoration(
+                                    labelText: 'Monthly Rent (₹) *',
+                                    border: OutlineInputBorder(),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: TextField(
+                                  controller: dueCtrl,
+                                  readOnly: true,
+                                  onTap: () => pickDueDate(ctx, setModalState),
+                                  decoration: const InputDecoration(
+                                    labelText: 'Due Date (YYYY-MM-DD)',
+                                    border: OutlineInputBorder(),
+                                    suffixIcon:
+                                        Icon(Icons.calendar_today, size: 18),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        const SizedBox(height: 10),
+                        if (isNarrow) ...[
+                          TextField(
+                            controller: elecCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
+                            inputFormatters: [currencyInputFormatter],
+                            onChanged: (_) => setModalState(() {}),
+                            decoration: const InputDecoration(
+                              labelText: 'Electricity (₹)',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          TextField(
+                            controller: maintCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
+                            inputFormatters: [currencyInputFormatter],
+                            onChanged: (_) => setModalState(() {}),
+                            decoration: const InputDecoration(
+                              labelText: 'Maintenance (₹)',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          TextField(
+                            controller: otherCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
+                            inputFormatters: [currencyInputFormatter],
+                            onChanged: (_) => setModalState(() {}),
+                            decoration: const InputDecoration(
+                              labelText: 'Other (₹)',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ] else
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: elecCtrl,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                          decimal: true),
+                                  inputFormatters: [currencyInputFormatter],
+                                  onChanged: (_) => setModalState(() {}),
+                                  decoration: const InputDecoration(
+                                    labelText: 'Electricity (₹)',
+                                    border: OutlineInputBorder(),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: TextField(
+                                  controller: maintCtrl,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                          decimal: true),
+                                  inputFormatters: [currencyInputFormatter],
+                                  onChanged: (_) => setModalState(() {}),
+                                  decoration: const InputDecoration(
+                                    labelText: 'Maintenance (₹)',
+                                    border: OutlineInputBorder(),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: TextField(
+                                  controller: otherCtrl,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                          decimal: true),
+                                  inputFormatters: [currencyInputFormatter],
+                                  onChanged: (_) => setModalState(() {}),
+                                  decoration: const InputDecoration(
+                                    labelText: 'Other (₹)',
+                                    border: OutlineInputBorder(),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF4F46E5).withOpacity(0.08),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: const Color(0xFF4F46E5).withOpacity(0.25),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'Auto-Calculated Total Rent',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                _inrFormat.format(totalDue),
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF4F46E5),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: floorCtrl,
-                      decoration: const InputDecoration(
-                          labelText: 'Floor / Unit',
-                          border: OutlineInputBorder()),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: phoneCtrl,
-                      keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(
-                          labelText: 'Mobile / WhatsApp',
-                          border: OutlineInputBorder()),
-                    ),
-                  ),
-                ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
               ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: rentCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                          labelText: 'Monthly Rent (₹)',
-                          border: OutlineInputBorder()),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: dueCtrl,
-                      decoration: const InputDecoration(
-                          labelText: 'Due Date (YYYY-MM-DD)',
-                          border: OutlineInputBorder()),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: elecCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                          labelText: 'Electricity (₹)',
-                          border: OutlineInputBorder()),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: maintCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                          labelText: 'Maintenance (₹)',
-                          border: OutlineInputBorder()),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: otherCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                          labelText: 'Other (₹)',
-                          border: OutlineInputBorder()),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () {
-              final name = nameCtrl.text.trim();
-              final rent = double.tryParse(rentCtrl.text.trim()) ?? 0;
-              if (name.isEmpty || rent <= 0) {
-                _showSnack('Enter tenant name and monthly rent.',
-                    isError: true);
-                return;
-              }
-              setState(() {
-                _tenants.insert(
-                  0,
-                  TenantRentItem(
-                    id: 'ten-${DateTime.now().millisecondsSinceEpoch}',
+              FilledButton(
+                onPressed: () {
+                  final name = nameCtrl.text.trim();
+                  final rent = double.tryParse(rentCtrl.text.trim()) ?? 0;
+                  final phone = phoneCtrl.text.trim();
+                  if (name.isEmpty || rent <= 0) {
+                    _showSnack('Enter tenant name and monthly rent.',
+                        isError: true);
+                    return;
+                  }
+                  if (phone.isNotEmpty && phone.length != 10) {
+                    _showSnack('Enter a valid 10-digit mobile number.',
+                        isError: true);
+                    return;
+                  }
+                  final updatedItem = TenantRentItem(
+                    id: existing?.id ??
+                        'ten-${DateTime.now().millisecondsSinceEpoch}',
                     name: name,
                     floor: floorCtrl.text.trim().isEmpty
                         ? 'Unit'
                         : floorCtrl.text.trim(),
-                    phone: phoneCtrl.text.trim(),
+                    phone: phone,
                     dueDate: dueCtrl.text.trim(),
                     rent: rent,
                     electricity: double.tryParse(elecCtrl.text.trim()) ?? 0,
                     maintenance: double.tryParse(maintCtrl.text.trim()) ?? 0,
                     other: double.tryParse(otherCtrl.text.trim()) ?? 0,
-                  ),
-                );
-              });
-              _saveState();
-              Navigator.pop(ctx);
-              _showSnack('Added tenant rent card for $name');
-            },
-            child: const Text('Save Tenant'),
-          ),
-        ],
+                    received: existing?.received ?? false,
+                    lastReminded: existing?.lastReminded,
+                  );
+
+                  setState(() {
+                    if (isEdit) {
+                      final idx =
+                          _tenants.indexWhere((item) => item.id == existing.id);
+                      if (idx != -1) {
+                        _tenants[idx] = updatedItem;
+                      }
+                    } else {
+                      _tenants.insert(0, updatedItem);
+                    }
+                  });
+                  _saveState();
+                  Navigator.pop(ctx);
+                  _showSnack(
+                    isEdit
+                        ? 'Updated tenant rent card for $name'
+                        : 'Added tenant rent card for $name',
+                  );
+                },
+                child: Text(isEdit ? 'Update Tenant' : 'Save Tenant'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -2277,6 +2551,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
                       onPreviewAndSend: () =>
                           _openTenantPreviewModal(_tenants[i]),
                       onMarkReceived: () => _markTenantReceived(_tenants[i]),
+                      onEdit: () => _openTenantDialog(existing: _tenants[i]),
                     ),
                   )
                 else
@@ -2286,6 +2561,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
                       inrFormat: _inrFormat,
                       onPreviewAndSend: () => _openTenantPreviewModal(t),
                       onMarkReceived: () => _markTenantReceived(t),
+                      onEdit: () => _openTenantDialog(existing: t),
                     ),
                   ),
                 const Divider(height: 28),
