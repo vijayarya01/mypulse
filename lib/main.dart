@@ -110,6 +110,9 @@ class _MyPulseHomeState extends State<MyPulseHome>
   int _tabIndex = 0;
   bool _consentAccepted = false;
   bool _androidListenerGranted = false;
+  bool _batteryUnrestricted = true;
+  static const MethodChannel _androidSystemChannel =
+      MethodChannel('com.osvah.mypulse/android_system');
   bool _isExporting = false;
   double? _monthlyBudget; // null = Not set by user
   String? _lastAutoBanner;
@@ -954,17 +957,41 @@ class _MyPulseHomeState extends State<MyPulseHome>
   Future<void> _initAndroidNotificationListener() async {
     if (kIsWeb || !Platform.isAndroid) return;
     final granted = await NotificationListenerService.isPermissionGranted();
-    setState(() => _androidListenerGranted = granted);
-    if (granted) _startListeningNotifications();
+    bool batteryOk = true;
+    try {
+      batteryOk = await _androidSystemChannel
+              .invokeMethod<bool>('isBatteryOptimizationIgnored') ??
+          true;
+    } catch (_) {}
+
+    if (mounted) {
+      setState(() {
+        _androidListenerGranted = granted;
+        _batteryUnrestricted = batteryOk;
+      });
+    }
+    if (granted && _notifSub == null) {
+      _startListeningNotifications();
+    }
   }
 
   Future<void> _requestAndroidNotificationAccess() async {
     if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      await _androidSystemChannel.invokeMethod('requestPostNotifications');
+    } catch (_) {}
+
     final granted = await NotificationListenerService.requestPermission();
     setState(() => _androidListenerGranted = granted);
     if (granted) {
       _startListeningNotifications();
       _showSnack('Live bank notification tracking enabled!');
+      if (!_batteryUnrestricted) {
+        try {
+          await _androidSystemChannel
+              .invokeMethod('requestIgnoreBatteryOptimizations');
+        } catch (_) {}
+      }
     }
   }
 
@@ -974,18 +1001,28 @@ class _MyPulseHomeState extends State<MyPulseHome>
       (ServiceNotificationEvent event) {
         if (event.hasRemoved == true) return;
         final pkg = (event.packageName ?? '').toLowerCase();
-        const smsPackages = [
-          'com.google.android.apps.messaging',
-          'com.samsung.android.messaging',
-          'com.android.mms',
-        ];
-        if (!smsPackages.contains(pkg)) return;
+
+        // Ignore own app notifications and non-financial system noise
+        if (pkg == 'com.osvah.mypulse' ||
+            pkg == 'android' ||
+            pkg == 'com.android.systemui') {
+          return;
+        }
+
+        // Accept Samsung/Google Messages, RCS, SMS organizers, and UPI/Bank alert packages;
+        // BankSmsParser strictly validates currency/debit/credit keywords & blocks OTPs.
+        final content = (event.content ?? '').trim();
+        final title = (event.title ?? '').trim();
+        if (content.isEmpty) return;
 
         _ingestIncomingSms(
-          event.content ?? '',
-          sender: event.title ?? '',
+          content,
+          sender: title,
           sourceLabel: 'Android Alert',
         );
+      },
+      onError: (_) {
+        _notifSub = null;
       },
     );
   }
