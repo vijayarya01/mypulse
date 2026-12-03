@@ -113,6 +113,17 @@ class _MyPulseHomeState extends State<MyPulseHome>
   bool _isExporting = false;
   double? _monthlyBudget; // null = Not set by user
   String? _lastAutoBanner;
+  Timer? _bannerTimer;
+
+  void _triggerAutoBanner(String msg) {
+    _bannerTimer?.cancel();
+    setState(() => _lastAutoBanner = msg);
+    _bannerTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) {
+        setState(() => _lastAutoBanner = null);
+      }
+    });
+  }
 
   String _selectedMonth = 'ALL';
   String _selectedMode = 'ALL';
@@ -1024,9 +1035,10 @@ class _MyPulseHomeState extends State<MyPulseHome>
 
     setState(() {
       _transactions.insert(0, tx);
-      _lastAutoBanner =
-          '${_inrFormat.format(tx.amount)} (${tx.payee} • ${tx.mode}) captured via $sourceLabel';
     });
+    _triggerAutoBanner(
+      '${_inrFormat.format(tx.amount)} (${tx.payee} • ${tx.mode}) captured via $sourceLabel',
+    );
     _saveState();
   }
 
@@ -1992,26 +2004,42 @@ class _MyPulseHomeState extends State<MyPulseHome>
                       });
                     },
                   ),
-                  children: items
-                      .take(4)
-                      .map((tx) => ListTile(
-                            dense: true,
-                            onTap: () => _openRawSmsDialog(tx),
-                            title: Text(tx.payee,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w600)),
-                            subtitle: Text('${tx.mode} • ${tx.date}',
-                                style: const TextStyle(fontSize: 11)),
-                            trailing: Text(
-                              '${tx.type == 'credit' ? '+' : '-'}${_inrFormat.format(tx.amount)}',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color:
-                                    tx.type == 'credit' ? Colors.green : null,
-                              ),
+                  children: [
+                    ...items.take(5).map((tx) => ListTile(
+                          dense: true,
+                          onTap: () => _openRawSmsDialog(tx),
+                          title: Text(tx.payee,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600)),
+                          subtitle: Text('${tx.mode} • ${tx.date}',
+                              style: const TextStyle(fontSize: 11)),
+                          trailing: Text(
+                            '${tx.type == 'credit' ? '+' : '-'}${_inrFormat.format(tx.amount)}',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: tx.type == 'credit' ? Colors.green : null,
                             ),
-                          ))
-                      .toList(),
+                          ),
+                        )),
+                    if (items.length > 5)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () {
+                            setState(() {
+                              _searchQuery = senderName;
+                              _searchController.text = senderName;
+                              _tabIndex = 1;
+                            });
+                          },
+                          icon: const Icon(Icons.open_in_new, size: 14),
+                          label: Text(
+                            'View all ${items.length} events from $senderName',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      ),
+                  ],
                 );
               }),
           ],
@@ -2215,6 +2243,21 @@ class _MyPulseHomeState extends State<MyPulseHome>
       appBar: AppBar(
         title: Row(
           children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.asset(
+                'assets/logomypulse.webp',
+                width: 30,
+                height: 30,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.monitor_heart_outlined,
+                  color: Colors.teal,
+                  size: 26,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
             const Text('MyPulse',
                 style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(width: 8),
@@ -2315,26 +2358,38 @@ class _MyPulseHomeState extends State<MyPulseHome>
             ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
               children: [
-                if (_lastAutoBanner != null)
-                  Card(
-                    color: Colors.teal.shade700,
-                    child: ListTile(
-                      leading:
-                          const Icon(Icons.check_circle, color: Colors.white),
-                      title: Text(
-                        _lastAutoBanner!,
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600),
-                      ),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.close, color: Colors.white),
-                        onPressed: () =>
-                            setState(() => _lastAutoBanner = null),
-                      ),
-                    ),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 450),
+                  transitionBuilder: (child, anim) => FadeTransition(
+                    opacity: anim,
+                    child: SizeTransition(sizeFactor: anim, child: child),
                   ),
+                  child: _lastAutoBanner == null
+                      ? const SizedBox.shrink()
+                      : Card(
+                          key: ValueKey(_lastAutoBanner),
+                          color: Colors.teal.shade700,
+                          child: ListTile(
+                            leading: const Icon(Icons.check_circle,
+                                color: Colors.white),
+                            title: Text(
+                              _lastAutoBanner!,
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600),
+                            ),
+                            trailing: IconButton(
+                              icon:
+                                  const Icon(Icons.close, color: Colors.white),
+                              onPressed: () {
+                                _bannerTimer?.cancel();
+                                setState(() => _lastAutoBanner = null);
+                              },
+                            ),
+                          ),
+                        ),
+                ),
                 if (!kIsWeb && Platform.isAndroid && !_androidListenerGranted)
                   Card(
                     color: Colors.amber.shade100,
