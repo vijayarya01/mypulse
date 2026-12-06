@@ -24,14 +24,14 @@ tasks.register<Delete>("clean") {
 }
 
 subprojects {
-    val applySdk36: (Project) -> Unit = { proj ->
-        proj.extensions.findByType(com.android.build.gradle.BaseExtension::class.java)?.apply {
-            compileSdkVersion(36)
+    plugins.withId("com.android.library") {
+        extensions.configure<com.android.build.gradle.LibraryExtension> {
+            compileSdk = 36
         }
     }
-    if (state.executed) {
-        applySdk36(this)
-    } else {
-        afterEvaluate { applySdk36(this) }
+    plugins.withId("com.android.application") {
+        extensions.configure<com.android.build.gradle.AppExtension> {
+            compileSdkVersion(36)
+        }
     }
 }
