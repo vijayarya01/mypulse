@@ -9,8 +9,8 @@ class TenantRentCard extends StatelessWidget {
   final VoidCallback onPreviewAndSend;
   final VoidCallback onMarkReceived;
   final VoidCallback onEdit;
-  final VoidCallback? onManageAgreement;
-  final VoidCallback? onViewHistory;
+  final VoidCallback onViewHistory;
+  final VoidCallback onManageAgreement;
 
   const TenantRentCard({
     super.key,
@@ -19,107 +19,167 @@ class TenantRentCard extends StatelessWidget {
     required this.onPreviewAndSend,
     required this.onMarkReceived,
     required this.onEdit,
-    this.onManageAgreement,
-    this.onViewHistory,
+    required this.onViewHistory,
+    required this.onManageAgreement,
   });
 
   @override
   Widget build(BuildContext context) {
-    final hasAgreement =
-        tenant.agreementPath != null && tenant.agreementPath!.isNotEmpty;
+    final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final isOverdue =
+        !tenant.received && tenant.dueDate.compareTo(todayStr) < 0;
+    final hasAgreement = (tenant.agreementPath ?? '').isNotEmpty;
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Text(
-                    tenant.name,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${tenant.name} • ${tenant.floor}',
+                        style: const TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Due: ${tenant.dueDate} • +91 ${tenant.phone}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isOverdue ? Colors.red.shade600 : Colors.grey,
+                          fontWeight:
+                              isOverdue ? FontWeight.w600 : FontWeight.normal,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.edit, size: 18),
-                  onPressed: onEdit,
-                  tooltip: 'Edit tenant',
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      inrFormat.format(tenant.totalDue),
+                      style: const TextStyle(
+                          fontSize: 17, fontWeight: FontWeight.bold),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: (tenant.received
+                                ? Colors.green
+                                : isOverdue
+                                    ? Colors.red
+                                    : Colors.amber)
+                            .withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        tenant.received
+                            ? 'Received ✓'
+                            : isOverdue
+                                ? 'Overdue'
+                                : 'Due Soon',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: tenant.received
+                              ? Colors.green.shade700
+                              : isOverdue
+                                  ? Colors.red.shade700
+                                  : Colors.amber.shade900,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-            Text(
-              'Floor: ${tenant.floor} • Phone: ${tenant.phone}',
-              style: TextStyle(color: Colors.grey[700], fontSize: 12),
-            ),
             const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: Colors.grey[100],
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+            Row(
+              children: [
+                InkWell(
+                  onTap: onManageAgreement,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: (hasAgreement ? Colors.teal : Colors.grey)
+                          .withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          'Rent: ${inrFormat.format(tenant.rent)}',
-                          style: const TextStyle(fontSize: 12),
+                        Icon(
+                          hasAgreement
+                              ? Icons.description_outlined
+                              : Icons.upload_file_outlined,
+                          size: 14,
+                          color: hasAgreement ? Colors.teal : Colors.grey.shade700,
                         ),
+                        const SizedBox(width: 4),
                         Text(
-                          'Elec: ${inrFormat.format(tenant.electricity)} | Maint: ${inrFormat.format(tenant.maintenance)} | Other: ${inrFormat.format(tenant.other)}',
-                          style: TextStyle(color: Colors.grey[700], fontSize: 11),
+                          hasAgreement ? 'Agreement ✓' : 'Attach Agreement',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color:
+                                hasAgreement ? Colors.teal : Colors.grey.shade700,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  Text(
-                    inrFormat.format(tenant.totalDue),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      color: Colors.indigo,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  tenant.lastReminded == null
-                      ? 'No reminder sent yet'
-                      : 'Last Reminded: ${DateFormat('dd MMM, hh:mm a').format(tenant.lastReminded!)}',
-                  style: TextStyle(color: Colors.grey[600], fontSize: 11),
                 ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: tenant.received ? Colors.green[50] : Colors.amber[50],
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                      color: tenant.received ? Colors.green : Colors.amber!,
+                const SizedBox(width: 6),
+                InkWell(
+                  onTap: onViewHistory,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF4F46E5).withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.history,
+                            size: 14, color: Color(0xFF4F46E5)),
+                        const SizedBox(width: 4),
+                        Text(
+                          'History (${tenant.history.length})',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF4F46E5),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  child: Text(
-                    tenant.received ? 'RECEIVED' : 'DUE: ${tenant.dueDate}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color:
-                          tenant.received ? Colors.green[800] : Colors.amber[900],
-                    ),
-                  ),
+                ),
+                const Spacer(),
+                IconButton(
+                  tooltip: 'Edit Tenant',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints(minWidth: 32, minHeight: 32),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  onPressed: onEdit,
                 ),
               ],
             ),
@@ -128,76 +188,66 @@ class TenantRentCard extends StatelessWidget {
               spacing: 6,
               runSpacing: 4,
               children: [
-                ActionChip(
-                  avatar: Icon(
-                    hasAgreement ? Icons.description : Icons.upload_file,
-                    size: 14,
-                    color: hasAgreement ? Colors.blue[800] : Colors.grey[700],
-                  ),
-                  label: Text(
-                    hasAgreement
-                        ? (tenant.agreementName ?? 'Agreement')
-                        : 'Agreement',
-                    style: const TextStyle(fontSize: 11),
-                  ),
+                Chip(
+                  visualDensity: VisualDensity.compact,
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  padding: EdgeInsets.zero,
-                  labelPadding:
-                      const EdgeInsets.symmetric(horizontal: 6),
-                  onPressed: onManageAgreement,
+                  label: Text('Rent: ${inrFormat.format(tenant.rent)}',
+                      style: const TextStyle(fontSize: 11)),
                 ),
-                ActionChip(
-                  avatar: const Icon(Icons.history, size: 14),
-                  label: Text(
-                    'History (${tenant.history.length})',
-                    style: const TextStyle(fontSize: 11),
+                if (tenant.electricity > 0)
+                  Chip(
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    label: Text('Elec: ${inrFormat.format(tenant.electricity)}',
+                        style: const TextStyle(fontSize: 11)),
                   ),
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  padding: EdgeInsets.zero,
-                  labelPadding:
-                      const EdgeInsets.symmetric(horizontal: 6),
-                  onPressed: onViewHistory,
-                ),
+                if (tenant.maintenance > 0)
+                  Chip(
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    label: Text(
+                        'Maint: ${inrFormat.format(tenant.maintenance)}',
+                        style: const TextStyle(fontSize: 11)),
+                  ),
+                if (tenant.other > 0)
+                  Chip(
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    label: Text('Other: ${inrFormat.format(tenant.other)}',
+                        style: const TextStyle(fontSize: 11)),
+                  ),
               ],
             ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                if (!tenant.received) ...[
+            if (tenant.lastReminded != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Last reminded on ${tenant.lastReminded}',
+                style: const TextStyle(fontSize: 11, color: Colors.grey),
+              ),
+            ],
+            if (!tenant.received) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
                   Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: onPreviewAndSend,
-                      icon: const Icon(Icons.send, size: 14),
-                      label: const Text('Preview & Send',
-                          style: TextStyle(fontSize: 12)),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                            vertical: 8, horizontal: 4),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF4F46E5),
                       ),
+                      onPressed: onPreviewAndSend,
+                      icon: const Icon(Icons.send, size: 16),
+                      label: const Text('Preview & Send'),
                     ),
                   ),
                   const SizedBox(width: 8),
-                ],
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: tenant.received ? null : onMarkReceived,
-                    icon: Icon(
-                        tenant.received ? Icons.check_circle : Icons.mark_email_read,
-                        size: 14),
-                    label: Text(tenant.received ? 'Paid' : 'Mark Received',
-                        style: const TextStyle(fontSize: 12)),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                          vertical: 8, horizontal: 4),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
+                  OutlinedButton.icon(
+                    onPressed: onMarkReceived,
+                    icon: const Icon(Icons.check, size: 16),
+                    label: const Text('Received'),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
