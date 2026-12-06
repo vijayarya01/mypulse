@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -131,6 +132,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
   String _selectedMonth = 'ALL';
   String _selectedMode = 'ALL';
   String _selectedType = 'ALL';
+  String _selectedEventHead = 'ALL';
   String _sortBy = 'date_desc';
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
@@ -186,6 +188,17 @@ class _MyPulseHomeState extends State<MyPulseHome>
     return ['ALL', ...list];
   }
 
+  List<String> get _availableEventHeads {
+    final set = <String>{'ALL'};
+    for (final tx in _transactions) {
+      if (tx.eventHead.trim().isNotEmpty) {
+        set.add(tx.eventHead.trim());
+      }
+    }
+    final list = set.where((e) => e != 'ALL').toList()..sort();
+    return ['ALL', ...list];
+  }
+
   List<TransactionItem> get _monthScopedTransactions {
     if (_selectedMonth == 'ALL') return _transactions;
     return _transactions
@@ -203,9 +216,14 @@ class _MyPulseHomeState extends State<MyPulseHome>
       final typeMatch = _selectedType == 'ALL' || t.type == _selectedType;
       if (!typeMatch) return false;
 
+      final eventMatch = _selectedEventHead == 'ALL' ||
+          t.eventHead.trim().toLowerCase() ==
+              _selectedEventHead.trim().toLowerCase();
+      if (!eventMatch) return false;
+
       if (q.isEmpty) return true;
       final hay =
-          '${t.payee} ${t.bank} ${t.category} ${t.mode} ${t.description} ${t.rawSms}'
+          '${t.payee} ${t.bank} ${t.category} ${t.mode} ${t.eventHead} ${t.description} ${t.rawSms}'
               .toLowerCase();
       return hay.contains(q);
     }).toList();
@@ -230,6 +248,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
       _selectedMonth != 'ALL' ||
       _selectedMode != 'ALL' ||
       _selectedType != 'ALL' ||
+      _selectedEventHead != 'ALL' ||
       _sortBy != 'date_desc' ||
       _searchQuery.trim().isNotEmpty;
 
@@ -238,6 +257,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
       _selectedMonth = 'ALL';
       _selectedMode = 'ALL';
       _selectedType = 'ALL';
+      _selectedEventHead = 'ALL';
       _sortBy = 'date_desc';
       _searchQuery = '';
       _searchController.clear();
@@ -504,6 +524,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
             DateFormat('yyyy-MM-dd').format(DateTime.now()));
     final bankCtrl =
         TextEditingController(text: existing?.bank ?? 'Manual Entry');
+    final eventCtrl = TextEditingController(text: existing?.eventHead ?? '');
     final descCtrl = TextEditingController(text: existing?.description ?? '');
 
     String mode = existing?.mode ?? 'UPI';
@@ -648,6 +669,30 @@ class _MyPulseHomeState extends State<MyPulseHome>
                   ),
                   const SizedBox(height: 10),
                   TextField(
+                  controller: eventCtrl,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Event / Head Tag (Optional)',
+                    hintText: 'e.g. Marriage, Home Renovation, Travel',
+                    prefixIcon: Icon(Icons.label_outline, size: 18),
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  children: ['Marriage', 'Home Renovation', 'Medical', 'Travel']
+                      .map((tag) => ActionChip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text(tag, style: const TextStyle(fontSize: 11)),
+                            onPressed: () =>
+                                setModalState(() => eventCtrl.text = tag),
+                          ))
+                      .toList(),
+                ),
+                const SizedBox(height: 10),
+                TextField(
                     controller: descCtrl,
                     maxLines: 2,
                     decoration: const InputDecoration(
@@ -681,6 +726,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
                       ? 'Manual Entry'
                       : bankCtrl.text.trim();
                   final desc = descCtrl.text.trim();
+                    final eventHead = eventCtrl.text.trim();
 
                   setState(() {
                     if (isEdit) {
@@ -696,7 +742,8 @@ class _MyPulseHomeState extends State<MyPulseHome>
                           type: type,
                           bank: bank,
                           description: desc,
-                        );
+                            eventHead: eventHead,
+                          );
                       }
                     } else {
                       _transactions.insert(
@@ -711,7 +758,8 @@ class _MyPulseHomeState extends State<MyPulseHome>
                           type: type,
                           bank: bank,
                           description: desc,
-                          rawSms:
+                            eventHead: eventHead,
+                            rawSms:
                               'Manual ${type == 'credit' ? 'income' : 'expense'}: $payee (${_inrFormat.format(amount)})',
                         ),
                       );
@@ -1204,9 +1252,19 @@ class _MyPulseHomeState extends State<MyPulseHome>
                         _showSnack('Could not open WhatsApp on this device.',
                             isError: true);
                       }
+                      final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
                       setState(() {
-                        tenant.lastReminded =
-                            DateFormat('yyyy-MM-dd').format(DateTime.now());
+                        tenant.lastReminded = today;
+                        tenant.history.insert(
+                          0,
+                          TenantHistoryEntry(
+                            id: 'hist-${DateTime.now().millisecondsSinceEpoch}',
+                            date: today,
+                            type: 'reminder',
+                            amount: tenant.totalDue,
+                            note: 'WhatsApp reminder (${tenant.floor})',
+                          ),
+                        );
                       });
                       _saveState();
                       if (ctx.mounted) Navigator.pop(ctx);
@@ -1228,9 +1286,19 @@ class _MyPulseHomeState extends State<MyPulseHome>
                       } else {
                         _showSnack('Could not launch SMS app.', isError: true);
                       }
+                      final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
                       setState(() {
-                        tenant.lastReminded =
-                            DateFormat('yyyy-MM-dd').format(DateTime.now());
+                        tenant.lastReminded = today;
+                        tenant.history.insert(
+                          0,
+                          TenantHistoryEntry(
+                            id: 'hist-${DateTime.now().millisecondsSinceEpoch}',
+                            date: today,
+                            type: 'reminder',
+                            amount: tenant.totalDue,
+                            note: 'SMS reminder (${tenant.floor})',
+                          ),
+                        );
                       });
                       _saveState();
                       if (ctx.mounted) Navigator.pop(ctx);
@@ -1638,6 +1706,9 @@ class _MyPulseHomeState extends State<MyPulseHome>
                     other: double.tryParse(otherCtrl.text.trim()) ?? 0,
                     received: existing?.received ?? false,
                     lastReminded: existing?.lastReminded,
+                  agreementPath: existing?.agreementPath,
+                  agreementName: existing?.agreementName,
+                  history: existing?.history,
                   );
 
                   setState(() {
@@ -2085,6 +2156,88 @@ class _MyPulseHomeState extends State<MyPulseHome>
     );
   }
 
+  Widget _buildEventHeadSummaryCard(List<TransactionItem> sourceTx) {
+    final Map<String, List<TransactionItem>> grouped = {};
+    for (final tx in sourceTx) {
+      final tag = tx.eventHead.trim();
+      if (tag.isEmpty) continue;
+      grouped.putIfAbsent(tag, () => []).add(tx);
+    }
+    if (grouped.isEmpty) return const SizedBox.shrink();
+
+    final entries = grouped.entries.toList()
+      ..sort((a, b) => b.value.length.compareTo(a.value.length));
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Event / Head Summary',
+                      style:
+                          TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                    ),
+                    Text(
+                      'Tap an event tag to drill down in Full Ledger',
+                      style: TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
+                  ],
+                ),
+                Chip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text('${entries.length} Events',
+                      style: const TextStyle(fontSize: 11)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            ...entries.map((entry) {
+              final tag = entry.key;
+              final items = entry.value;
+              final spent = items
+                  .where((t) => t.type == 'debit')
+                  .fold<double>(0, (s, t) => s + t.amount);
+              final received = items
+                  .where((t) => t.type == 'credit')
+                  .fold<double>(0, (s, t) => s + t.amount);
+
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                leading: CircleAvatar(
+                  radius: 16,
+                  backgroundColor: Colors.indigo.withValues(alpha: 0.14),
+                  child: const Icon(Icons.label, size: 16, color: Colors.indigo),
+                ),
+                title: Text(tag,
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(
+                  '${items.length} entries • Spent ${_inrFormat.format(spent)}${received > 0 ? ' • In ${_inrFormat.format(received)}' : ''}',
+                  style: const TextStyle(fontSize: 11),
+                ),
+                trailing: const Icon(Icons.chevron_right, size: 18),
+                onTap: () {
+                  setState(() {
+                    _selectedEventHead = tag;
+                    _tabIndex = 1;
+                  });
+                },
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _openDeviceSetupSheet() {
     showModalBottomSheet(
       context: context,
@@ -2264,6 +2417,9 @@ class _MyPulseHomeState extends State<MyPulseHome>
       onModeChanged: (val) => setState(() => _selectedMode = val),
       selectedType: _selectedType,
       onTypeChanged: (val) => setState(() => _selectedType = val),
+      selectedEventHead: _selectedEventHead,
+      availableEventHeads: _availableEventHeads,
+      onEventHeadChanged: (val) => setState(() => _selectedEventHead = val),
       sortBy: _sortBy,
       onSortChanged: (val) => setState(() => _sortBy = val),
       searchController: _searchController,
@@ -2514,6 +2670,8 @@ class _MyPulseHomeState extends State<MyPulseHome>
                 ),
                 const SizedBox(height: 14),
                 _buildParsedSmsBySenderCard(monthTx),
+              const SizedBox(height: 14),
+              _buildEventHeadSummaryCard(monthTx),
                 const SizedBox(height: 16),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2625,37 +2783,34 @@ class _MyPulseHomeState extends State<MyPulseHome>
                   ],
                 ),
                 const SizedBox(height: 10),
-                if (isFoldUnfoldedOrTablet)
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      mainAxisExtent: 210,
-                    ),
-                    itemCount: _tenants.length,
-                    itemBuilder: (ctx, i) => TenantRentCard(
-                      tenant: _tenants[i],
-                      inrFormat: _inrFormat,
-                      onPreviewAndSend: () =>
-                          _openTenantPreviewModal(_tenants[i]),
-                      onMarkReceived: () => _markTenantReceived(_tenants[i]),
-                      onEdit: () => _openTenantDialog(existing: _tenants[i]),
-                    ),
-                  )
-                else
-                  ..._tenants.map(
-                    (t) => TenantRentCard(
-                      tenant: t,
-                      inrFormat: _inrFormat,
-                      onPreviewAndSend: () => _openTenantPreviewModal(t),
-                      onMarkReceived: () => _markTenantReceived(t),
-                      onEdit: () => _openTenantDialog(existing: t),
-                    ),
-                  ),
+                LayoutBuilder(
+                builder: (context, constraints) {
+                  final isWide = constraints.maxWidth >= 680;
+                  const spacing = 12.0;
+                  final cardWidth = isWide
+                      ? (constraints.maxWidth - spacing) / 2
+                      : constraints.maxWidth;
+
+                  return Wrap(
+                    spacing: spacing,
+                    runSpacing: spacing,
+                    children: _tenants.map((t) {
+                      return SizedBox(
+                        width: cardWidth,
+                        child: TenantRentCard(
+                          tenant: t,
+                          inrFormat: _inrFormat,
+                          onPreviewAndSend: () => _openTenantPreviewModal(t),
+                          onMarkReceived: () => _markTenantReceived(t),
+                          onEdit: () => _openTenantDialog(existing: t),
+                          onViewHistory: () => _openTenantHistorySheet(t),
+                          onManageAgreement: () => _manageTenantAgreement(t),
+                        ),
+                      );
+                    }).toList(),
+                  );
+                },
+              ),
                 const Divider(height: 28),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2866,8 +3021,19 @@ class _MyPulseHomeState extends State<MyPulseHome>
   }
 
   void _markTenantReceived(TenantRentItem t) {
+    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
     setState(() {
       t.received = true;
+      t.history.insert(
+        0,
+        TenantHistoryEntry(
+          id: 'hist-${DateTime.now().millisecondsSinceEpoch}',
+          date: today,
+          type: 'payment',
+          amount: t.totalDue,
+          note: 'Rent marked received (${t.floor})',
+        ),
+      );
       _transactions.insert(
         0,
         TransactionItem(
@@ -2875,7 +3041,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
           payee: 'Rent • ${t.name} (${t.floor})',
           mode: 'UPI',
           amount: t.totalDue,
-          date: DateFormat('yyyy-MM-dd').format(DateTime.now()),
+          date: today,
           category: 'Rental Income',
           type: 'credit',
           bank: 'Rental Income',
@@ -2886,6 +3052,210 @@ class _MyPulseHomeState extends State<MyPulseHome>
     });
     _saveState();
     _showSnack('Logged ${_inrFormat.format(t.totalDue)} rental income!');
+  }
+
+  void _openTenantHistorySheet(TenantRentItem tenant) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      'History • ${tenant.name}',
+                      style: const TextStyle(
+                          fontSize: 17, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  if (tenant.received)
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        setState(() => tenant.received = false);
+                        _saveState();
+                        setModalState(() {});
+                        _showSnack('Reset ${tenant.name} for next rent cycle.');
+                      },
+                      icon: const Icon(Icons.refresh, size: 16),
+                      label: const Text('New Cycle'),
+                    ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (tenant.history.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Center(
+                    child: Text(
+                      'No payments or reminders logged for this tenant yet.',
+                      style: TextStyle(color: Colors.grey, fontSize: 13),
+                    ),
+                  ),
+                )
+              else
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 340),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: tenant.history.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (_, idx) {
+                      final entry = tenant.history[idx];
+                      final isPayment = entry.type == 'payment';
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: CircleAvatar(
+                          radius: 16,
+                          backgroundColor: (isPayment
+                                  ? Colors.green
+                                  : const Color(0xFF4F46E5))
+                              .withValues(alpha: 0.14),
+                          child: Icon(
+                            isPayment ? Icons.check_circle : Icons.send,
+                            size: 16,
+                            color: isPayment
+                                ? Colors.green
+                                : const Color(0xFF4F46E5),
+                          ),
+                        ),
+                        title: Text(
+                          isPayment ? 'Rent Payment Received' : 'Reminder Sent',
+                          style: const TextStyle(
+                              fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text(
+                          '${entry.date}${entry.note.isNotEmpty ? ' • ${entry.note}' : ''}',
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        trailing: Text(
+                          _inrFormat.format(entry.amount),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: isPayment ? Colors.green : null,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickAndSaveAgreement(TenantRentItem tenant) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'],
+    );
+    if (result == null || result.files.single.path == null) return;
+
+    final sourceFile = File(result.files.single.path!);
+    final fileName = result.files.single.name;
+    final appDir = await getApplicationDocumentsDirectory();
+    final agreementsDir = Directory('${appDir.path}/agreements');
+    if (!await agreementsDir.exists()) {
+      await agreementsDir.create(recursive: true);
+    }
+
+    final savedPath =
+        '${agreementsDir.path}/${tenant.id}_${DateTime.now().millisecondsSinceEpoch}_$fileName';
+    await sourceFile.copy(savedPath);
+
+    setState(() {
+      tenant.agreementPath = savedPath;
+      tenant.agreementName = fileName;
+    });
+    _saveState();
+    _showSnack('Attached rent agreement: $fileName');
+  }
+
+  Future<void> _manageTenantAgreement(TenantRentItem tenant) async {
+    final hasFile = tenant.agreementPath != null &&
+        tenant.agreementPath!.isNotEmpty &&
+        await File(tenant.agreementPath!).exists();
+
+    if (!hasFile) {
+      await _pickAndSaveAgreement(tenant);
+      return;
+    }
+
+    if (!mounted) return;
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Rent Agreement • ${tenant.name}',
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              tenant.agreementName ?? 'Attached Document',
+              style: const TextStyle(fontSize: 13, color: Colors.grey),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                FilledButton.icon(
+                  onPressed: () async {
+                    Navigator.pop(ctx);
+                    await Share.shareXFiles(
+                      [XFile(tenant.agreementPath!)],
+                      subject: 'Rent Agreement - ${tenant.name}',
+                    );
+                  },
+                  icon: const Icon(Icons.open_in_new, size: 16),
+                  label: const Text('Open / Share Document'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    Navigator.pop(ctx);
+                    await _pickAndSaveAgreement(tenant);
+                  },
+                  icon: const Icon(Icons.upload_file, size: 16),
+                  label: const Text('Replace File'),
+                ),
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                      foregroundColor: Colors.red.shade700),
+                  onPressed: () {
+                    setState(() {
+                      tenant.agreementPath = null;
+                      tenant.agreementName = null;
+                    });
+                    _saveState();
+                    Navigator.pop(ctx);
+                    _showSnack('Removed rent agreement attachment.');
+                  },
+                  icon: const Icon(Icons.delete_outline, size: 16),
+                  label: const Text('Remove'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _kpiCard(String label, String value, String sub,
@@ -2941,8 +3311,10 @@ class _MyPulseHomeState extends State<MyPulseHome>
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${tx.bank} • ${tx.mode} • ${tx.category} • ${tx.date}',
-                style: const TextStyle(fontSize: 12)),
+            Text(
+              '${tx.bank} • ${tx.mode} • ${tx.category} • ${tx.date}${tx.eventHead.isNotEmpty ? ' • #${tx.eventHead}' : ''}',
+              style: const TextStyle(fontSize: 12),
+            ),
             if (tx.description.isNotEmpty)
               Text(
                 tx.description,
