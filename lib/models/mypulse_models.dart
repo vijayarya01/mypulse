@@ -25,34 +25,6 @@ class TransactionItem {
     this.eventHead = '',
   });
 
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'payee': payee,
-        'mode': mode,
-        'amount': amount,
-        'date': date,
-        'category': category,
-        'type': type,
-        'bank': bank,
-        'rawSms': rawSms,
-        'description': description,
-        'eventHead': eventHead,
-      };
-
-  factory TransactionItem.fromJson(Map<String, dynamic> json) => TransactionItem(
-        id: json['id'] ?? '',
-        payee: json['payee'] ?? '',
-        mode: json['mode'] ?? '',
-        amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
-        date: json['date'] ?? '',
-        category: json['category'] ?? '',
-        type: json['type'] ?? '',
-        bank: json['bank'] ?? '',
-        rawSms: json['rawSms'] ?? '',
-        description: json['description'] ?? '',
-        eventHead: json['eventHead'] ?? '',
-      );
-
   TransactionItem copyWith({
     String? id,
     String? payee,
@@ -80,115 +52,175 @@ class TransactionItem {
       eventHead: eventHead ?? this.eventHead,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'payee': payee,
+        'mode': mode,
+        'amount': amount,
+        'date': date,
+        'category': category,
+        'type': type,
+        'bank': bank,
+        'rawSms': rawSms,
+        'description': description,
+        'eventHead': eventHead,
+      };
+
+  factory TransactionItem.fromJson(Map<String, dynamic> j) => TransactionItem(
+        id: j['id'] ?? '',
+        payee: j['payee'] ?? 'Merchant',
+        mode: j['mode'] ?? 'UPI',
+        amount: (j['amount'] as num?)?.toDouble() ?? 0.0,
+        date: j['date'] ?? '2026-12-01',
+        category: j['category'] ?? 'Other',
+        type: j['type'] ?? 'debit',
+        bank: j['bank'] ?? 'Bank SMS',
+        rawSms: j['rawSms'] ?? '',
+        description: j['description'] ?? '',
+        eventHead: j['eventHead'] ?? '',
+      );
 }
 
-class TenantHistoryEntry {
-  final String timestamp;
-  final String action;
-  final String details;
+class BillReminder {
+  final String id;
+  final String title;
+  final double amount;
+  final String dueDate;
+  final String mode;
+  bool paid;
 
-  TenantHistoryEntry({
-    required this.timestamp,
-    required this.action,
-    required this.details,
+  BillReminder({
+    required this.id,
+    required this.title,
+    required this.amount,
+    required this.dueDate,
+    required this.mode,
+    this.paid = false,
   });
 
   Map<String, dynamic> toJson() => {
-        'timestamp': timestamp,
-        'action': action,
-        'details': details,
+        'id': id,
+        'title': title,
+        'amount': amount,
+        'dueDate': dueDate,
+        'mode': mode,
+        'paid': paid,
       };
 
-  factory TenantHistoryEntry.fromJson(Map<String, dynamic> json) => TenantHistoryEntry(
-        timestamp: json['timestamp'] ?? '',
-        action: json['action'] ?? '',
-        details: json['details'] ?? '',
+  factory BillReminder.fromJson(Map<String, dynamic> j) => BillReminder(
+        id: j['id'] ?? '',
+        title: j['title'] ?? '',
+        amount: (j['amount'] as num?)?.toDouble() ?? 0.0,
+        dueDate: j['dueDate'] ?? '2026-12-05',
+        mode: j['mode'] ?? 'UPI',
+        paid: j['paid'] == true,
+      );
+}
+
+class TenantHistoryEntry {
+  final String id;
+  final String date; // YYYY-MM-DD
+  final String type; // 'payment' | 'reminder'
+  final double amount;
+  final String note;
+
+  TenantHistoryEntry({
+    required this.id,
+    required this.date,
+    required this.type,
+    required this.amount,
+    this.note = '',
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'date': date,
+        'type': type,
+        'amount': amount,
+        'note': note,
+      };
+
+  factory TenantHistoryEntry.fromJson(Map<String, dynamic> j) =>
+      TenantHistoryEntry(
+        id: j['id'] ?? '',
+        date: j['date'] ?? '',
+        type: j['type'] ?? 'payment',
+        amount: (j['amount'] as num?)?.toDouble() ?? 0.0,
+        note: j['note'] ?? '',
       );
 }
 
 class TenantRentItem {
   final String id;
   final String name;
+  final String floor;
   final String phone;
-  final double amount;
-  final String dueDate;
-  final bool received;
-  final String? lastReminderDate;
-  final String? receivedDate;
-  final String? agreementPath;
-  final String? agreementName;
-  final List<TenantHistoryEntry> history;
+  final String dueDate; // YYYY-MM-DD
+  final double rent;
+  final double electricity;
+  final double maintenance;
+  final double other;
+  bool received;
+  String? lastReminded;
+  String? agreementPath;
+  String? agreementName;
+  List<TenantHistoryEntry> history;
 
   TenantRentItem({
     required this.id,
     required this.name,
+    required this.floor,
     required this.phone,
-    required this.amount,
     required this.dueDate,
+    required this.rent,
+    this.electricity = 0,
+    this.maintenance = 0,
+    this.other = 0,
     this.received = false,
-    this.lastReminderDate,
-    this.receivedDate,
+    this.lastReminded,
     this.agreementPath,
     this.agreementName,
-    this.history = const [],
-  });
+    List<TenantHistoryEntry>? history,
+  }) : history = history ?? [];
+
+  double get totalDue => rent + electricity + maintenance + other;
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
+        'floor': floor,
         'phone': phone,
-        'amount': amount,
         'dueDate': dueDate,
+        'rent': rent,
+        'electricity': electricity,
+        'maintenance': maintenance,
+        'other': other,
         'received': received,
-        'lastReminderDate': lastReminderDate,
-        'receivedDate': receivedDate,
+        'lastReminded': lastReminded,
         'agreementPath': agreementPath,
         'agreementName': agreementName,
         'history': history.map((e) => e.toJson()).toList(),
       };
 
-  factory TenantRentItem.fromJson(Map<String, dynamic> json) => TenantRentItem(
-        id: json['id'] ?? '',
-        name: json['name'] ?? '',
-        phone: json['phone'] ?? '',
-        amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
-        dueDate: json['dueDate'] ?? '',
-        received: json['received'] ?? false,
-        lastReminderDate: json['lastReminderDate'],
-        receivedDate: json['receivedDate'],
-        agreementPath: json['agreementPath'],
-        agreementName: json['agreementName'],
-        history: (json['history'] as List<dynamic>?)
-                ?.map((e) => TenantHistoryEntry.fromJson(e as Map<String, dynamic>))
+  factory TenantRentItem.fromJson(Map<String, dynamic> j) => TenantRentItem(
+        id: j['id'] ?? '',
+        name: j['name'] ?? 'Tenant',
+        floor: j['floor'] ?? 'Ground Floor',
+        phone: j['phone'] ?? '',
+        dueDate: j['dueDate'] ?? '2026-12-05',
+        rent: (j['rent'] as num?)?.toDouble() ?? 0.0,
+        electricity: (j['electricity'] as num?)?.toDouble() ?? 0.0,
+        maintenance: (j['maintenance'] as num?)?.toDouble() ?? 0.0,
+        other: (j['other'] as num?)?.toDouble() ?? 0.0,
+        received: j['received'] == true,
+        lastReminded: j['lastReminded'],
+        agreementPath: j['agreementPath'],
+        agreementName: j['agreementName'],
+        history: (j['history'] as List?)
+                ?.map((e) =>
+                    TenantHistoryEntry.fromJson(e as Map<String, dynamic>))
                 .toList() ??
             [],
       );
-
-  TenantRentItem copyWith({
-    String? id,
-    String? name,
-    String? phone,
-    double? amount,
-    String? dueDate,
-    bool? received,
-    String? lastReminderDate,
-    String? receivedDate,
-    String? agreementPath,
-    String? agreementName,
-    List<TenantHistoryEntry>? history,
-  }) {
-    return TenantRentItem(
-      id: id ?? this.id,
-      name: name ?? this.name,
-      phone: phone ?? this.phone,
-      amount: amount ?? this.amount,
-      dueDate: dueDate ?? this.dueDate,
-      received: received ?? this.received,
-      lastReminderDate: lastReminderDate ?? this.lastReminderDate,
-      receivedDate: receivedDate ?? this.receivedDate,
-      agreementPath: agreementPath ?? this.agreementPath,
-      agreementName: agreementName ?? this.agreementName,
-      history: history ?? this.history,
-    );
-  }
 }

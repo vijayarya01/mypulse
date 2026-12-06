@@ -67,7 +67,7 @@ class TenantRentCard extends StatelessWidget {
             Row(
               children: [
                 Text(
-                  inrFormat.format(tenant.amount),
+                  inrFormat.format(tenant.totalDue),
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.indigo),
                 ),
                 const Spacer(),

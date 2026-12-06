@@ -2,7 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show File, Platform;
+import 'dart:io' show Directory, File, Platform;
 
 import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -621,7 +621,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
                     children: [
                       Expanded(
                         child: DropdownButtonFormField<String>(
-                          value: category,
+                          initialValue: category,
                           isExpanded: true,
                           decoration: const InputDecoration(
                             labelText: 'Category',
@@ -640,7 +640,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
                       const SizedBox(width: 8),
                       Expanded(
                         child: DropdownButtonFormField<String>(
-                          value: modes.contains(mode) ? mode : modes.first,
+                          initialValue: modes.contains(mode) ? mode : modes.first,
                           isExpanded: true,
                           decoration: const InputDecoration(
                             labelText: 'Mode',
@@ -830,7 +830,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
                 ),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
-                  value: modes.contains(mode) ? mode : 'UPI',
+                  initialValue: modes.contains(mode) ? mode : 'UPI',
                   decoration: const InputDecoration(
                     labelText: 'Payment Mode',
                     border: OutlineInputBorder(),
@@ -1638,10 +1638,10 @@ class _MyPulseHomeState extends State<MyPulseHome>
                           padding: const EdgeInsets.symmetric(
                               horizontal: 12, vertical: 10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF4F46E5).withOpacity(0.08),
+                            color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                              color: const Color(0xFF4F46E5).withOpacity(0.25),
+                              color: const Color(0xFF4F46E5).withValues(alpha: 0.25),
                             ),
                           ),
                           child: Row(

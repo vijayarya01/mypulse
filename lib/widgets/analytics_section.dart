@@ -113,7 +113,7 @@ class _MyPulseAnalyticsSectionState extends State<MyPulseAnalyticsSection> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: Colors.teal.withOpacity(0.14),
+                      color: Colors.teal.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
@@ -276,7 +276,7 @@ class _MyPulseAnalyticsSectionState extends State<MyPulseAnalyticsSection> {
                     show: true,
                     drawVerticalLine: false,
                     getDrawingHorizontalLine: (value) => FlLine(
-                      color: Colors.grey.withOpacity(0.18),
+                      color: Colors.grey.withValues(alpha: 0.18),
                       strokeWidth: 1,
                     ),
                   ),
@@ -374,7 +374,7 @@ class _MyPulseAnalyticsSectionState extends State<MyPulseAnalyticsSection> {
                           backDrawRodData: BackgroundBarChartRodData(
                             show: true,
                             toY: chartMaxY,
-                            color: Colors.teal.withOpacity(0.06),
+                            color: Colors.teal.withValues(alpha: 0.06),
                           ),
                         ),
                       ],
