@@ -22,3 +22,16 @@ subprojects {
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
+
+subprojects {
+    val applySdk36: (Project) -> Unit = { proj ->
+        proj.extensions.findByType(com.android.build.gradle.BaseExtension::class.java)?.apply {
+            compileSdkVersion(36)
+        }
+    }
+    if (state.executed) {
+        applySdk36(this)
+    } else {
+        afterEvaluate { applySdk36(this) }
+    }
+}
