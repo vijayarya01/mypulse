@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'models/mypulse_models.dart';
+import 'models/app_section.dart';
 import 'services/bank_sms_parser.dart';
 import 'widgets/analytics_section.dart';
 import 'widgets/filter_bar.dart';
@@ -2046,7 +2047,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Column(
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
@@ -2055,7 +2056,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
                           TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                     ),
                     Text(
-                      'Tap a sender group to filter in Full Ledger',
+                      AppSection.activityAndBills.filterHint,
                       style: TextStyle(fontSize: 11, color: Colors.grey),
                     ),
                   ],
@@ -2102,7 +2103,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
                     style: const TextStyle(fontSize: 11),
                   ),
                   trailing: IconButton(
-                    tooltip: 'Filter in Ledger',
+                    tooltip: AppSection.activityAndBills.filterTooltip,
                     icon: const Icon(Icons.filter_list, size: 18),
                     onPressed: () {
                       setState(() {
@@ -2177,7 +2178,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Column(
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
@@ -2186,7 +2187,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
                           TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                     ),
                     Text(
-                      'Tap an event tag to drill down in Full Ledger',
+                      AppSection.activityAndBills.drillDownHint,
                       style: TextStyle(fontSize: 11, color: Colors.grey),
                     ),
                   ],
@@ -2532,16 +2533,15 @@ class _MyPulseHomeState extends State<MyPulseHome>
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tabIndex,
         onDestinationSelected: (i) => setState(() => _tabIndex = i),
-        destinations: const [
-          NavigationDestination(
-              icon: Icon(Icons.dashboard_outlined), label: 'Overview'),
-          NavigationDestination(
-              icon: Icon(Icons.receipt_long_outlined), label: 'Ledger'),
-          NavigationDestination(
-              icon: Icon(Icons.notifications_outlined), label: 'Reminders'),
-          NavigationDestination(
-              icon: Icon(Icons.shield_outlined), label: 'Privacy'),
-        ],
+        destinations: AppSection.values
+              .map(
+                (section) => NavigationDestination(
+                  icon: Icon(section.icon),
+                  selectedIcon: Icon(section.selectedIcon),
+                  label: section.label,
+                ),
+              )
+              .toList(),
       ),
       body: SafeArea(
         child: IndexedStack(
@@ -2683,7 +2683,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
                     ),
                     TextButton(
                       onPressed: () => setState(() => _tabIndex = 1),
-                      child: const Text('Open Full Ledger →'),
+                      child: Text(AppSection.activityAndBills.openActionLabel),
                     ),
                   ],
                 ),
