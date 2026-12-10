@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'models/mypulse_models.dart';
+import 'models/app_section.dart';
 import 'services/bank_sms_parser.dart';
 import 'widgets/analytics_section.dart';
 import 'widgets/filter_bar.dart';
@@ -479,13 +480,8 @@ class _MyPulseHomeState extends State<MyPulseHome>
         ),
         actions: [
           TextButton(
-            onPressed: () {
-              setState(() => _monthlyBudget = null);
-              _saveState();
-              Navigator.pop(ctx);
-              _showSnack('Monthly budget cleared.');
-            },
-            child: const Text('Clear'),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
           ),
           FilledButton(
             onPressed: () {
@@ -608,9 +604,28 @@ class _MyPulseHomeState extends State<MyPulseHome>
                       Expanded(
                         child: TextField(
                           controller: dateCtrl,
+                          readOnly: true,
+                          onTap: () async {
+                            final initial =
+                                DateTime.tryParse(dateCtrl.text.trim()) ??
+                                    DateTime.now();
+                            final picked = await showDatePicker(
+                              context: ctx,
+                              initialDate: initial,
+                              firstDate: DateTime(2020),
+                              lastDate: DateTime(2035),
+                            );
+                            if (picked != null) {
+                              setModalState(() {
+                                dateCtrl.text =
+                                    DateFormat('yyyy-MM-dd').format(picked);
+                              });
+                            }
+                          },
                           decoration: const InputDecoration(
                             labelText: 'Date (YYYY-MM-DD)',
                             border: OutlineInputBorder(),
+                            suffixIcon: Icon(Icons.calendar_today, size: 18),
                           ),
                         ),
                       ),
@@ -1050,15 +1065,22 @@ class _MyPulseHomeState extends State<MyPulseHome>
         if (event.hasRemoved == true) return;
         final pkg = (event.packageName ?? '').toLowerCase();
 
-        // Ignore own app notifications and non-financial system noise
+        // Ignore own app notifications, system UI, and non-financial messaging apps (Row 39)
         if (pkg == 'com.osvah.mypulse' ||
             pkg == 'android' ||
-            pkg == 'com.android.systemui') {
+            pkg == 'com.android.systemui' ||
+            pkg.contains('whatsapp') ||
+            pkg.contains('telegram') ||
+            pkg.contains('instagram') ||
+            pkg.contains('facebook') ||
+            pkg.contains('snapchat') ||
+            pkg.contains('youtube') ||
+            pkg.contains('chrome')) {
           return;
         }
 
         // Accept Samsung/Google Messages, RCS, SMS organizers, and UPI/Bank alert packages;
-        // BankSmsParser strictly validates currency/debit/credit keywords & blocks OTPs.
+        // BankSmsParser strictly validates financial context, currency & debit/credit verbs.
         final content = (event.content ?? '').trim();
         final title = (event.title ?? '').trim();
         if (content.isEmpty) return;
@@ -1102,7 +1124,8 @@ class _MyPulseHomeState extends State<MyPulseHome>
     final parsed = BankSmsParser.parse(rawSms, sender: sender);
     if (parsed == null || parsed.isOtpBlocked || parsed.amount <= 0) return;
     if (!allowDuplicate &&
-        _transactions.any((t) => t.rawSms.trim() == rawSms.trim())) {
+        _transactions.any((t) =>
+            t.rawSms.trim() == rawSms.trim() && t.date == parsed.date)) {
       return;
     }
 
@@ -1159,6 +1182,10 @@ class _MyPulseHomeState extends State<MyPulseHome>
       if (t.other > 0) '• Other Charges: ${_inrFormat.format(t.other)}',
       '------------------------',
       '*Total Payable: ${_inrFormat.format(t.totalDue)}*',
+      if ((t.reminderNote ?? '').trim().isNotEmpty) ...[
+        '',
+        '*Note:* ${t.reminderNote!.trim()}',
+      ],
       '',
       'Please share the UPI payment screenshot once transferred. Thank you!',
     ].join('\n');
@@ -1315,31 +1342,163 @@ class _MyPulseHomeState extends State<MyPulseHome>
     );
   }
 
+  static const String _tenantDraftKey = '${_storageKey}_add_tenant_draft';
+
+  Future<Map<String, String>> _loadTenantDraft() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_tenantDraftKey);
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      return decoded.map((k, v) => MapEntry(k, v?.toString() ?? ''));
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> _saveTenantDraft(Map<String, String> draft) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_tenantDraftKey, jsonEncode(draft));
+  }
+
+  Future<void> _clearTenantDraft() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_tenantDraftKey);
+  }
+
+  Future<bool> _confirmAndDeleteTenant(TenantRentItem tenant) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Tenant'),
+        content: Text(
+          'Are you sure you want to delete the tenant?\n\n${tenant.name} (${tenant.floor})',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.red.shade700,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return false;
+    setState(() {
+      _tenants.removeWhere((item) => item.id == tenant.id);
+    });
+    await _saveState();
+    _showSnack('Deleted tenant: ${tenant.name}');
+    return true;
+  }
+
+  Future<bool> _markNoLongerTenant(TenantRentItem tenant) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('No Longer Tenant'),
+        content: Text(
+          'Move ${tenant.name} (${tenant.floor}) to Previous Tenant History?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return false;
+    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    setState(() {
+      tenant.isFormerTenant = true;
+      tenant.vacatedDate = today;
+      tenant.history.insert(
+        0,
+        TenantHistoryEntry(
+          id: 'hist-${DateTime.now().millisecondsSinceEpoch}',
+          date: today,
+          type: 'status',
+          amount: tenant.totalDue,
+          note: 'Marked as No Longer Tenant (vacated $today)',
+        ),
+      );
+    });
+    await _saveState();
+    _showSnack('${tenant.name} moved to Previous Tenant History.');
+    return true;
+  }
+
   void _openAddTenantDialog() => _openTenantDialog();
 
   Future<void> _openTenantDialog({TenantRentItem? existing}) async {
     final isEdit = existing != null;
-    final nameCtrl = TextEditingController(text: existing?.name ?? '');
-    final floorCtrl =
-        TextEditingController(text: existing?.floor ?? 'Ground Floor');
-    final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
+    final draft = isEdit ? <String, String>{} : await _loadTenantDraft();
+
+    final nameCtrl = TextEditingController(
+      text: existing?.name ?? draft['name'] ?? '',
+    );
+    final floorCtrl = TextEditingController(
+      text: existing?.floor ??
+          ((draft['floor'] ?? '').isNotEmpty ? draft['floor']! : 'Ground Floor'),
+    );
+    final phoneCtrl = TextEditingController(
+      text: existing?.phone ?? draft['phone'] ?? '',
+    );
     final dueCtrl = TextEditingController(
-      text: existing?.dueDate ?? DateFormat('yyyy-MM-dd').format(DateTime.now()),
+      text: existing?.dueDate ??
+          ((draft['dueDate'] ?? '').isNotEmpty
+              ? draft['dueDate']!
+              : DateFormat('yyyy-MM-dd').format(DateTime.now())),
     );
     final rentCtrl = TextEditingController(
       text: existing != null && existing.rent > 0
           ? existing.rent.toStringAsFixed(0)
-          : '',
+          : (draft['rent'] ?? ''),
     );
     final elecCtrl = TextEditingController(
-      text: existing != null ? existing.electricity.toStringAsFixed(0) : '0',
+      text: existing != null
+          ? existing.electricity.toStringAsFixed(0)
+          : ((draft['electricity'] ?? '').isNotEmpty ? draft['electricity']! : '0'),
     );
     final maintCtrl = TextEditingController(
-      text: existing != null ? existing.maintenance.toStringAsFixed(0) : '0',
+      text: existing != null
+          ? existing.maintenance.toStringAsFixed(0)
+          : ((draft['maintenance'] ?? '').isNotEmpty ? draft['maintenance']! : '0'),
     );
     final otherCtrl = TextEditingController(
-      text: existing != null ? existing.other.toStringAsFixed(0) : '0',
+      text: existing != null
+          ? existing.other.toStringAsFixed(0)
+          : ((draft['other'] ?? '').isNotEmpty ? draft['other']! : '0'),
     );
+    final noteCtrl = TextEditingController(
+      text: existing?.reminderNote ?? draft['reminderNote'] ?? '',
+    );
+
+    void persistDraftIfNew() {
+      if (isEdit) return;
+      _saveTenantDraft({
+        'name': nameCtrl.text,
+        'floor': floorCtrl.text,
+        'phone': phoneCtrl.text,
+        'dueDate': dueCtrl.text,
+        'rent': rentCtrl.text,
+        'electricity': elecCtrl.text,
+        'maintenance': maintCtrl.text,
+        'other': otherCtrl.text,
+        'reminderNote': noteCtrl.text,
+      });
+    }
 
     final currencyInputFormatter =
         FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}'));
@@ -1427,13 +1586,17 @@ class _MyPulseHomeState extends State<MyPulseHome>
                         TextField(
                           controller: nameCtrl,
                           textCapitalization: TextCapitalization.words,
+                          onChanged: (_) => persistDraftIfNew(),
                           decoration: InputDecoration(
                             labelText: 'Tenant Name *',
                             border: const OutlineInputBorder(),
                             suffixIcon: IconButton(
                               tooltip: 'Pick from Contacts',
                               icon: const Icon(Icons.contacts_outlined),
-                              onPressed: () => pickContact(setModalState),
+                              onPressed: () async {
+                                await pickContact(setModalState);
+                                persistDraftIfNew();
+                              },
                             ),
                           ),
                         ),
@@ -1633,6 +1796,17 @@ class _MyPulseHomeState extends State<MyPulseHome>
                               ),
                             ],
                           ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: noteCtrl,
+                          maxLines: 2,
+                          onChanged: (_) => persistDraftIfNew(),
+                          decoration: const InputDecoration(
+                            labelText: 'Additional Reminder Note (Optional)',
+                            hintText: 'Included when sending rent reminder...',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
                         const SizedBox(height: 12),
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -1672,12 +1846,48 @@ class _MyPulseHomeState extends State<MyPulseHome>
               ),
             ),
             actions: [
+              if (isEdit) ...[
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.red.shade700,
+                  ),
+                  onPressed: () async {
+                    final deleted = await _confirmAndDeleteTenant(existing);
+                    if (deleted && ctx.mounted) {
+                      Navigator.pop(ctx);
+                    }
+                  },
+                  icon: const Icon(Icons.delete_outline, size: 18),
+                  label: const Text('Delete Tenant'),
+                ),
+                if (!existing.isFormerTenant)
+                  TextButton.icon(
+                    onPressed: () async {
+                      final moved = await _markNoLongerTenant(existing);
+                      if (moved && ctx.mounted) {
+                        Navigator.pop(ctx);
+                      }
+                    },
+                    icon: const Icon(Icons.person_off_outlined, size: 18),
+                    label: const Text('No Longer Tenant'),
+                  ),
+              ] else
+                TextButton(
+                  onPressed: () async {
+                    await _clearTenantDraft();
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                  child: const Text('Discard Draft'),
+                ),
               TextButton(
-                onPressed: () => Navigator.pop(ctx),
+                onPressed: () {
+                  persistDraftIfNew();
+                  Navigator.pop(ctx);
+                },
                 child: const Text('Cancel'),
               ),
               FilledButton(
-                onPressed: () {
+                onPressed: () async {
                   final name = nameCtrl.text.trim();
                   final rent = double.tryParse(rentCtrl.text.trim()) ?? 0;
                   final phone = phoneCtrl.text.trim();
@@ -1706,9 +1916,12 @@ class _MyPulseHomeState extends State<MyPulseHome>
                     other: double.tryParse(otherCtrl.text.trim()) ?? 0,
                     received: existing?.received ?? false,
                     lastReminded: existing?.lastReminded,
-                  agreementPath: existing?.agreementPath,
-                  agreementName: existing?.agreementName,
-                  history: existing?.history,
+                    agreementPath: existing?.agreementPath,
+                    agreementName: existing?.agreementName,
+                    reminderNote: noteCtrl.text.trim(),
+                    isFormerTenant: existing?.isFormerTenant ?? false,
+                    vacatedDate: existing?.vacatedDate,
+                    history: existing?.history,
                   );
 
                   setState(() {
@@ -1722,8 +1935,11 @@ class _MyPulseHomeState extends State<MyPulseHome>
                       _tenants.insert(0, updatedItem);
                     }
                   });
-                  _saveState();
-                  Navigator.pop(ctx);
+                  if (!isEdit) {
+                    await _clearTenantDraft();
+                  }
+                  await _saveState();
+                  if (ctx.mounted) Navigator.pop(ctx);
                   _showSnack(
                     isEdit
                         ? 'Updated tenant rent card for $name'
@@ -2046,7 +2262,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Column(
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
@@ -2055,7 +2271,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
                           TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                     ),
                     Text(
-                      'Tap a sender group to filter in Full Ledger',
+                      AppSection.activityAndBills.filterHint,
                       style: TextStyle(fontSize: 11, color: Colors.grey),
                     ),
                   ],
@@ -2102,7 +2318,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
                     style: const TextStyle(fontSize: 11),
                   ),
                   trailing: IconButton(
-                    tooltip: 'Filter in Ledger',
+                    tooltip: AppSection.activityAndBills.filterTooltip,
                     icon: const Icon(Icons.filter_list, size: 18),
                     onPressed: () {
                       setState(() {
@@ -2177,7 +2393,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Column(
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
@@ -2186,7 +2402,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
                           TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                     ),
                     Text(
-                      'Tap an event tag to drill down in Full Ledger',
+                      AppSection.activityAndBills.drillDownHint,
                       style: TextStyle(fontSize: 11, color: Colors.grey),
                     ),
                   ],
@@ -2404,7 +2620,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
         .fold<double>(0, (sum, t) => sum + t.amount);
     final pendingBills = _reminders.where((r) => !r.paid).toList();
     final pendingTenantRent = _tenants
-        .where((t) => !t.received)
+        .where((t) => !t.isFormerTenant && !t.received)
         .fold<double>(0, (s, t) => s + t.totalDue);
     final totalDue =
         pendingBills.fold<double>(0, (sum, r) => sum + r.amount);
@@ -2532,16 +2748,15 @@ class _MyPulseHomeState extends State<MyPulseHome>
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tabIndex,
         onDestinationSelected: (i) => setState(() => _tabIndex = i),
-        destinations: const [
-          NavigationDestination(
-              icon: Icon(Icons.dashboard_outlined), label: 'Overview'),
-          NavigationDestination(
-              icon: Icon(Icons.receipt_long_outlined), label: 'Ledger'),
-          NavigationDestination(
-              icon: Icon(Icons.notifications_outlined), label: 'Reminders'),
-          NavigationDestination(
-              icon: Icon(Icons.shield_outlined), label: 'Privacy'),
-        ],
+        destinations: AppSection.values
+              .map(
+                (section) => NavigationDestination(
+                  icon: Icon(section.icon),
+                  selectedIcon: Icon(section.selectedIcon),
+                  label: section.label,
+                ),
+              )
+              .toList(),
       ),
       body: SafeArea(
         child: IndexedStack(
@@ -2657,7 +2872,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
                     _kpiCard(
                       'Rent Receivable',
                       _inrFormat.format(pendingTenantRent),
-                      '${_tenants.where((t) => !t.received).length} tenants',
+                      '${_tenants.where((t) => !t.isFormerTenant && !t.received).length} tenants',
                       onTap: () => setState(() => _tabIndex = 2),
                     ),
                   ],
@@ -2683,7 +2898,7 @@ class _MyPulseHomeState extends State<MyPulseHome>
                     ),
                     TextButton(
                       onPressed: () => setState(() => _tabIndex = 1),
-                      child: const Text('Open Full Ledger →'),
+                      child: Text(AppSection.activityAndBills.openActionLabel),
                     ),
                   ],
                 ),
@@ -2783,34 +2998,114 @@ class _MyPulseHomeState extends State<MyPulseHome>
                   ],
                 ),
                 const SizedBox(height: 10),
-                LayoutBuilder(
-                builder: (context, constraints) {
-                  final isWide = constraints.maxWidth >= 680;
-                  const spacing = 12.0;
-                  final cardWidth = isWide
-                      ? (constraints.maxWidth - spacing) / 2
-                      : constraints.maxWidth;
+                Builder(
+                  builder: (context) {
+                    final activeTenants =
+                        _tenants.where((t) => !t.isFormerTenant).toList();
+                    final previousTenants =
+                        _tenants.where((t) => t.isFormerTenant).toList();
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (activeTenants.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 16),
+                            child: Text(
+                              'No active tenants. Tap Add Tenant to create one.',
+                              style: TextStyle(color: Colors.grey, fontSize: 13),
+                            ),
+                          )
+                        else
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final isWide = constraints.maxWidth >= 680;
+                              const spacing = 12.0;
+                              final cardWidth = isWide
+                                  ? (constraints.maxWidth - spacing) / 2
+                                  : constraints.maxWidth;
 
-                  return Wrap(
-                    spacing: spacing,
-                    runSpacing: spacing,
-                    children: _tenants.map((t) {
-                      return SizedBox(
-                        width: cardWidth,
-                        child: TenantRentCard(
-                          tenant: t,
-                          inrFormat: _inrFormat,
-                          onPreviewAndSend: () => _openTenantPreviewModal(t),
-                          onMarkReceived: () => _markTenantReceived(t),
-                          onEdit: () => _openTenantDialog(existing: t),
-                          onViewHistory: () => _openTenantHistorySheet(t),
-                          onManageAgreement: () => _manageTenantAgreement(t),
-                        ),
-                      );
-                    }).toList(),
-                  );
-                },
-              ),
+                              return Wrap(
+                                spacing: spacing,
+                                runSpacing: spacing,
+                                children: activeTenants.map((t) {
+                                  return SizedBox(
+                                    width: cardWidth,
+                                    child: TenantRentCard(
+                                      tenant: t,
+                                      inrFormat: _inrFormat,
+                                      onPreviewAndSend: () =>
+                                          _openTenantPreviewModal(t),
+                                      onMarkReceived: () =>
+                                          _markTenantReceived(t),
+                                      onEdit: () =>
+                                          _openTenantDialog(existing: t),
+                                      onDelete: () =>
+                                          _confirmAndDeleteTenant(t),
+                                      onNoLongerTenant: () =>
+                                          _markNoLongerTenant(t),
+                                      onViewHistory: () =>
+                                          _openTenantHistorySheet(t),
+                                      onManageAgreement: () =>
+                                          _manageTenantAgreement(t),
+                                    ),
+                                  );
+                                }).toList(),
+                              );
+                            },
+                          ),
+                        if (previousTenants.isNotEmpty) ...[
+                          const SizedBox(height: 16),
+                          Card(
+                            child: ExpansionTile(
+                              leading: const Icon(Icons.history_edu),
+                              title: const Text(
+                                'Previous Tenant History',
+                                style: TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                              subtitle: Text(
+                                '${previousTenants.length} former tenant(s)',
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              children: previousTenants.map((past) {
+                                return ListTile(
+                                  title: Text(
+                                    past.name,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w600),
+                                  ),
+                                  subtitle: Text(
+                                    '${past.floor} • Vacated: ${past.vacatedDate ?? 'N/A'} • ${past.history.length} log(s)',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      TextButton(
+                                        onPressed: () =>
+                                            _openTenantHistorySheet(past),
+                                        child: const Text('History'),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Delete Record',
+                                        icon: Icon(
+                                          Icons.delete_outline,
+                                          size: 18,
+                                          color: Colors.red.shade700,
+                                        ),
+                                        onPressed: () =>
+                                            _confirmAndDeleteTenant(past),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                        ],
+                      ],
+                    );
+                  },
+                ),
                 const Divider(height: 28),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,

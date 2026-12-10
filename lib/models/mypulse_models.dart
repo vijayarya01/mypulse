@@ -165,6 +165,9 @@ class TenantRentItem {
   String? lastReminded;
   String? agreementPath;
   String? agreementName;
+  String? reminderNote;
+  bool isFormerTenant;
+  String? vacatedDate; // YYYY-MM-DD
   List<TenantHistoryEntry> history;
 
   TenantRentItem({
@@ -174,17 +177,60 @@ class TenantRentItem {
     required this.phone,
     required this.dueDate,
     required this.rent,
-    this.electricity = 0,
-    this.maintenance = 0,
-    this.other = 0,
-    this.received = false,
+    required this.electricity,
+    required this.maintenance,
+    required this.other,
+    required this.received,
     this.lastReminded,
     this.agreementPath,
     this.agreementName,
+    this.reminderNote,
+    this.isFormerTenant = false,
+    this.vacatedDate,
     List<TenantHistoryEntry>? history,
   }) : history = history ?? [];
 
   double get totalDue => rent + electricity + maintenance + other;
+
+  TenantRentItem copyWith({
+    String? id,
+    String? name,
+    String? floor,
+    String? phone,
+    String? dueDate,
+    double? rent,
+    double? electricity,
+    double? maintenance,
+    double? other,
+    bool? received,
+    String? lastReminded,
+    String? agreementPath,
+    String? agreementName,
+    String? reminderNote,
+    bool? isFormerTenant,
+    String? vacatedDate,
+    List<TenantHistoryEntry>? history,
+  }) {
+    return TenantRentItem(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      floor: floor ?? this.floor,
+      phone: phone ?? this.phone,
+      dueDate: dueDate ?? this.dueDate,
+      rent: rent ?? this.rent,
+      electricity: electricity ?? this.electricity,
+      maintenance: maintenance ?? this.maintenance,
+      other: other ?? this.other,
+      received: received ?? this.received,
+      lastReminded: lastReminded ?? this.lastReminded,
+      agreementPath: agreementPath ?? this.agreementPath,
+      agreementName: agreementName ?? this.agreementName,
+      reminderNote: reminderNote ?? this.reminderNote,
+      isFormerTenant: isFormerTenant ?? this.isFormerTenant,
+      vacatedDate: vacatedDate ?? this.vacatedDate,
+      history: history ?? List<TenantHistoryEntry>.from(this.history),
+    );
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -200,27 +246,35 @@ class TenantRentItem {
         'lastReminded': lastReminded,
         'agreementPath': agreementPath,
         'agreementName': agreementName,
+        'reminderNote': reminderNote,
+        'isFormerTenant': isFormerTenant,
+        'vacatedDate': vacatedDate,
         'history': history.map((e) => e.toJson()).toList(),
       };
 
-  factory TenantRentItem.fromJson(Map<String, dynamic> j) => TenantRentItem(
-        id: j['id'] ?? '',
-        name: j['name'] ?? 'Tenant',
-        floor: j['floor'] ?? 'Ground Floor',
-        phone: j['phone'] ?? '',
-        dueDate: j['dueDate'] ?? '2026-12-05',
-        rent: (j['rent'] as num?)?.toDouble() ?? 0.0,
-        electricity: (j['electricity'] as num?)?.toDouble() ?? 0.0,
-        maintenance: (j['maintenance'] as num?)?.toDouble() ?? 0.0,
-        other: (j['other'] as num?)?.toDouble() ?? 0.0,
-        received: j['received'] == true,
-        lastReminded: j['lastReminded'],
-        agreementPath: j['agreementPath'],
-        agreementName: j['agreementName'],
-        history: (j['history'] as List?)
-                ?.map((e) =>
-                    TenantHistoryEntry.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            [],
-      );
+  factory TenantRentItem.fromJson(Map<String, dynamic> json) {
+    final rawHistory = json['history'] as List<dynamic>? ?? const [];
+    return TenantRentItem(
+      id: json['id'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      floor: json['floor'] as String? ?? '',
+      phone: json['phone'] as String? ?? '',
+      dueDate: json['dueDate'] as String? ?? '',
+      rent: (json['rent'] as num?)?.toDouble() ?? 0,
+      electricity: (json['electricity'] as num?)?.toDouble() ?? 0,
+      maintenance: (json['maintenance'] as num?)?.toDouble() ?? 0,
+      other: (json['other'] as num?)?.toDouble() ?? 0,
+      received: json['received'] as bool? ?? false,
+      lastReminded: json['lastReminded'] as String?,
+      agreementPath: json['agreementPath'] as String?,
+      agreementName: json['agreementName'] as String?,
+      reminderNote: json['reminderNote'] as String?,
+      isFormerTenant: json['isFormerTenant'] as bool? ?? false,
+      vacatedDate: json['vacatedDate'] as String?,
+      history: rawHistory
+          .whereType<Map<String, dynamic>>()
+          .map(TenantHistoryEntry.fromJson)
+          .toList(),
+    );
+  }
 }
