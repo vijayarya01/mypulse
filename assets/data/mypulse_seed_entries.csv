@@ -1,0 +1,53 @@
+id,type,title,amount,category,source,date,isCredit,eventHead,notes
+seed_001,expense,MunshiRam Sweets (Dining),858.25,Dining & Cafe,UPI / Bank Debit,2026-10-20,False,Home Setup,Seeded odd expense entry #1
+seed_002,expense,JioFiber (Utilities),1358.85,Utilities & Bills,UPI / Bank Debit,2026-10-17,False,,Seeded odd expense entry #2
+seed_003,income,Salary (Genpact) #3,27340.5,Income,Salary (Genpact),2026-09-29,True,Monthly Cashflow,Seeded odd income entry from Salary (Genpact)
+seed_004,expense,Society Maintenance (Rent),5504.85,Rent & Housing,UPI / Bank Debit,2026-10-06,False,,Seeded odd expense entry #4
+seed_005,income,Consulting (OSVAH Tech) #5,14850.0,Income,Consulting (OSVAH Tech),2026-09-24,True,OSVAH Retainer,Seeded odd income entry from Consulting (OSVAH Tech)
+seed_006,expense,Apollo Pharmacy (Healthcare),1998.25,Healthcare,HDFC Credit Card,2026-10-29,True,,Seeded odd expense entry #6
+seed_007,expense,Hotel Taj View (Travel),48910.0,Travel,UPI / Bank Debit,2026-12-02,False,Karnal-CHD Run,Seeded odd expense entry #7
+seed_008,expense,YouTube Premium (Subscriptions),5278.0,Subscriptions,UPI / Bank Debit,2026-12-09,False,December Trip,Seeded odd expense entry #8
+seed_009,expense,Courier Parcel (Other),206.0,Other,HDFC Credit Card,2026-12-22,True,December Trip,Seeded odd expense entry #9
+seed_010,income,Rental Income #10,8450.0,Income,Rental Income,2026-12-07,True,Portfolio,Seeded odd income entry from Rental Income
+seed_011,expense,Haldiram's (Dining),3968.85,Dining & Cafe,UPI / Bank Debit,2026-10-12,False,Winter Prep,Seeded odd expense entry #11
+seed_012,expense,Netplus Broadband (Utilities),7403.25,Utilities & Bills,HDFC Credit Card,2026-11-23,True,Winter Prep,Seeded odd expense entry #12
+seed_013,expense,Uber (Transport),4637.0,Transport & Fuel,UPI / Bank Debit,2026-10-30,False,,Seeded odd expense entry #13
+seed_014,expense,Society Maintenance (Rent),232.0,Rent & Housing,UPI / Bank Debit,2026-12-18,False,Winter Prep,Seeded odd expense entry #14
+seed_015,income,Dividends & Interest #15,112750.5,Income,Dividends & Interest,2026-10-18,True,Portfolio,Seeded odd income entry from Dividends & Interest
+seed_016,expense,Eye Clinic (Healthcare),4002.85,Healthcare,UPI / Bank Debit,2026-11-29,False,,Seeded odd expense entry #16
+seed_017,income,Dividends & Interest #17,14850.75,Income,Dividends & Interest,2026-12-11,True,Portfolio,Seeded odd income entry from Dividends & Interest
+seed_018,expense,Cloud Storage (Subscriptions),126.85,Subscriptions,HDFC Credit Card,2026-12-20,True,Home Setup,Seeded odd expense entry #18
+seed_019,expense,Temple Donation (Other),649.85,Other,UPI / Bank Debit,2026-11-02,False,December Trip,Seeded odd expense entry #19
+seed_020,income,Trading / Freelance #20,68420.0,Income,Trading / Freelance,2026-10-26,True,Portfolio,Seeded odd income entry from Trading / Freelance
+seed_021,expense,Burger King Karnal (Dining),3589.0,Dining & Cafe,HDFC Credit Card,2026-11-28,True,Winter Prep,Seeded odd expense entry #21
+seed_022,expense,Netplus Broadband (Utilities),6418.25,Utilities & Bills,UPI / Bank Debit,2026-11-29,False,,Seeded odd expense entry #22
+seed_023,expense,IndianOil FASTag (Transport),2360.25,Transport & Fuel,UPI / Bank Debit,2026-11-12,False,December Trip,Seeded odd expense entry #23
+seed_024,expense,Society Maintenance (Rent),2026.25,Rent & Housing,HDFC Credit Card,2026-11-29,True,Home Setup,Seeded odd expense entry #24
+seed_025,income,Salary (Genpact) #25,14850.0,Income,Salary (Genpact),2026-11-10,True,Monthly Cashflow,Seeded odd income entry from Salary (Genpact)
+seed_026,expense,Dental Checkup (Healthcare),6354.4,Healthcare,UPI / Bank Debit,2026-09-25,False,Home Setup,Seeded odd expense entry #26
+seed_027,expense,Hotel Taj View (Travel),3144.25,Travel,HDFC Credit Card,2026-09-26,True,Karnal-CHD Run,Seeded odd expense entry #27
+seed_028,expense,Newspaper (Subscriptions),2282.0,Subscriptions,UPI / Bank Debit,2026-10-18,False,Home Setup,Seeded odd expense entry #28
+seed_029,income,Salary (Genpact) #29,19625.5,Income,Salary (Genpact),2026-10-27,True,Monthly Cashflow,Seeded odd income entry from Salary (Genpact)
+seed_030,income,Consulting (OSVAH Tech) #30,27340.5,Income,Consulting (OSVAH Tech),2026-10-31,True,OSVAH Retainer,Seeded odd income entry from Consulting (OSVAH Tech)
+seed_031,expense,Kewal Dhaba (Dining),6513.0,Dining & Cafe,UPI / Bank Debit,2026-12-06,False,,Seeded odd expense entry #31
+seed_032,expense,UHBVN Electricity (Utilities),3635.0,Utilities & Bills,UPI / Bank Debit,2026-11-12,False,,Seeded odd expense entry #32
+seed_033,expense,Uber (Transport),34785.0,Transport & Fuel,HDFC Credit Card,2026-09-28,True,,Seeded odd expense entry #33
+seed_034,expense,Hardware Store (Rent),6866.25,Rent & Housing,UPI / Bank Debit,2026-10-14,False,,Seeded odd expense entry #34
+seed_035,income,Rental Income #35,42915.75,Income,Rental Income,2026-11-27,True,Portfolio,Seeded odd income entry from Rental Income
+seed_036,expense,Eye Clinic (Healthcare),7562.25,Healthcare,HDFC Credit Card,2026-11-25,True,December Trip,Seeded odd expense entry #36
+seed_037,expense,Toll Plaza (Travel),3702.25,Travel,UPI / Bank Debit,2026-11-05,False,Karnal-CHD Run,Seeded odd expense entry #37
+seed_038,expense,ChatGPT Plus (Subscriptions),826.25,Subscriptions,UPI / Bank Debit,2026-09-30,False,Home Setup,Seeded odd expense entry #38
+seed_039,expense,Courier Parcel (Other),5988.4,Other,HDFC Credit Card,2026-12-02,True,Winter Prep,Seeded odd expense entry #39
+seed_040,income,Dividends & Interest #40,19625.75,Income,Dividends & Interest,2026-11-12,True,Portfolio,Seeded odd income entry from Dividends & Interest
+seed_041,income,Dividends & Interest #41,14850.0,Income,Dividends & Interest,2026-12-05,True,Portfolio,Seeded odd income entry from Dividends & Interest
+seed_042,expense,IGL Piped Gas (Utilities),4106.25,Utilities & Bills,HDFC Credit Card,2026-11-29,True,,Seeded odd expense entry #42
+seed_043,expense,Uber (Transport),5478.0,Transport & Fuel,UPI / Bank Debit,2026-11-28,False,December Trip,Seeded odd expense entry #43
+seed_044,expense,Painter Advance (Rent),5579.85,Rent & Housing,UPI / Bank Debit,2026-12-22,False,Home Setup,Seeded odd expense entry #44
+seed_045,income,Trading / Freelance #45,42915.0,Income,Trading / Freelance,2026-10-11,True,Portfolio,Seeded odd income entry from Trading / Freelance
+seed_046,expense,Max Lab Test (Healthcare),2215.85,Healthcare,UPI / Bank Debit,2026-12-02,False,Home Setup,Seeded odd expense entry #46
+seed_047,expense,Toll Plaza (Travel),3800.0,Travel,UPI / Bank Debit,2026-11-02,False,Home Setup,Seeded odd expense entry #47
+seed_048,expense,Newspaper (Subscriptions),6511.0,Subscriptions,HDFC Credit Card,2026-11-13,True,Winter Prep,Seeded odd expense entry #48
+seed_049,expense,Gift Shop (Other),3043.4,Other,UPI / Bank Debit,2026-12-18,False,Home Setup,Seeded odd expense entry #49
+seed_050,income,Salary (Genpact) #50,8450.5,Income,Salary (Genpact),2026-11-07,True,Monthly Cashflow,Seeded odd income entry from Salary (Genpact)
+seed_051,expense,MunshiRam Sweets (Dining),4431.85,Dining & Cafe,HDFC Credit Card,2026-09-24,True,Home Setup,Seeded odd expense entry #51
+seed_052,expense,Netplus Broadband (Utilities),6436.4,Utilities & Bills,UPI / Bank Debit,2026-10-24,False,December Trip,Seeded odd expense entry #52

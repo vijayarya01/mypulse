@@ -1,23 +1,31 @@
 import 'package:flutter/material.dart';
 
-enum PulseStatusTone { urgent, action, calm }
+class PulseSummaryMetric {
+  const PulseSummaryMetric({
+    required this.label,
+    required this.value,
+  });
+
+  final String label;
+  final String value;
+}
 
 class PulseSummaryData {
   const PulseSummaryData({
-    required this.periodLabel,
-    required this.formattedAmount,
-    required this.contextSubtitle,
-    required this.statusBadgeText,
-    required this.statusTone,
+    required this.title,
+    required this.subtitle,
+    required this.primaryLabel,
+    required this.primaryValue,
+    this.metrics = const [],
     this.actionLabel,
     this.onActionTap,
   });
 
-  final String periodLabel;
-  final String formattedAmount;
-  final String contextSubtitle;
-  final String statusBadgeText;
-  final PulseStatusTone statusTone;
+  final String title;
+  final String subtitle;
+  final String primaryLabel;
+  final double primaryValue;
+  final List<PulseSummaryMetric> metrics;
   final String? actionLabel;
   final VoidCallback? onActionTap;
 }

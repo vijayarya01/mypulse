@@ -8,8 +8,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('December 2026 so far'), findsOneWidget);
-    expect(find.text('Open Analytics Hub ->'), findsOneWidget);
-    expect(find.text('Analytics'), findsOneWidget);
-    expect(find.text('Rent'), findsOneWidget);
+    expect(find.text('Overview'), findsOneWidget);
+    expect(find.text('Analytics'), findsWidgets);
+    expect(find.text('Tenants'), findsOneWidget);
   });
 }
